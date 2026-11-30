@@ -382,49 +382,32 @@ def render_valora_colima():
                 antiguedad = st.number_input("Antigüedad (Años)", min_value=0, max_value=50, value=5, step=1)
                 st.caption(f"Ratio Construcción / Terreno: {(m2_const / max(1.0, m2_terr)):.2f}")
 
-            # Sub-bloque opcional: Adquisición Histórica e Inflación Acumulada
-            st.markdown("<div style='margin-top:10px;'></div>", unsafe_allow_html=True)
-            incluir_adq = st.checkbox(
-                "📈 Registrar precio y año de compra original (Opcional · Calcula inflación INPC y plusvalía real)",
-                value=False,
-                key="chk_incluir_adquisicion",
-                help="Activa este análisis para indexar tu costo original con la serie histórica oficial de inflación del INEGI/Banxico."
-            )
+            # Sub-bloque: Adquisición Histórica e Inflación Acumulada (INPC)
+            st.markdown("<div style='margin-top:14px; padding-top:10px; border-top:1px dashed #cbd5e1;'><b>📈 Datos de Compra Original e Inflación (Opcional)</b></div>", unsafe_allow_html=True)
+            col_ad1, col_ad2, col_ad3 = st.columns([1.2, 1.3, 1.5])
+            with col_ad1:
+                anio_compra = st.number_input(
+                    "Año en que la compraste",
+                    min_value=1970,
+                    max_value=2026,
+                    value=max(1970, 2026 - int(antiguedad)),
+                    step=1,
+                    help="Año de adquisición o escrituración de la propiedad."
+                )
+            with col_ad2:
+                precio_compra = st.number_input(
+                    "Precio de compra original (MXN)",
+                    min_value=0.0,
+                    max_value=100000000.0,
+                    value=0.0,
+                    step=50000.0,
+                    format="%.0f",
+                    help="Monto de adquisición. Déjalo en $0 si no deseas calcular plusvalía sobre inflación."
+                )
+            with col_ad3:
+                st.markdown("<div style='font-size:0.78rem; color:#64748b; margin-top:24px;'>💡 Al ingresar el precio de compra, calculamos el <b>costo indexado por inflación (INPC INEGI)</b>, la <b>plusvalía real neta</b> y el <b>rendimiento anual (CAGR)</b>. Déjalo en $0 para omitir.</div>", unsafe_allow_html=True)
             
-            anio_compra_def = max(1970, 2026 - int(antiguedad))
-            if incluir_adq:
-                col_ad1, col_ad2 = st.columns(2)
-                with col_ad1:
-                    anio_compra = st.number_input(
-                        "Año en que se adquirió la propiedad",
-                        min_value=1970,
-                        max_value=2026,
-                        value=anio_compra_def,
-                        step=1,
-                        help="Año de compra o escrituración original del inmueble."
-                    )
-                with col_ad2:
-                    precio_compra = st.number_input(
-                        "Precio de adquisición original (MXN)",
-                        min_value=10000.0,
-                        max_value=100000000.0,
-                        value=1200000.0,
-                        step=50000.0,
-                        format="%.0f",
-                        help="Monto total pagado en pesos mexicanos al adquirir la propiedad."
-                    )
-                
-                # Validaciones UX explicativas
-                anio_const_aprox = 2026 - int(antiguedad)
-                if anio_compra > anio_const_aprox:
-                    st.caption(f"💡 *Nota:* Propiedad con {int(antiguedad)} años de antigüedad constructiva adquirida en {anio_compra} (compra de reventa / segunda mano).")
-                elif anio_compra < anio_const_aprox:
-                    st.caption(f"💡 *Nota:* Adquisición en {anio_compra} previa al fin de obra (preventa o compra inicial de terreno).")
-                else:
-                    st.caption(f"💡 *Nota:* Adquisición como obra nueva / primera ocupación en {anio_compra}.")
-            else:
-                anio_compra = anio_compra_def
-                precio_compra = 0.0
+            incluir_adq = bool(precio_compra > 0)
 
             st.markdown("<hr style='margin:12px 0;'/>", unsafe_allow_html=True)
             st.markdown("#### Paso 4 · Estado de Conservación y Amenidades")
