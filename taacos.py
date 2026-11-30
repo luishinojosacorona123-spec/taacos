@@ -10,6 +10,9 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import streamlit as st
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 # ==============================================================================
 # CONFIGURACIÓN ESTÉTICA GLOBAL DE VISUALIZACIÓN (ALTA LEGIBILIDAD Y MINIMALISMO)
@@ -675,7 +678,21 @@ def _clasificar_arrendatario_robusto(dias_mora, ratio_gasto_canon, variacion_flu
 
 
 def render_fig_inline(fig, caption: str = None):
-    """Renderiza una figura matplotlib como imagen base64 inline para maxima fiabilidad en la nube."""
+    """Renderiza una figura como interactiva (Plotly) o imagen base64 (Matplotlib)."""
+    if isinstance(fig, (go.Figure, dict)) or hasattr(fig, 'to_plotly_json'):
+        st.plotly_chart(
+            fig,
+            use_container_width=True,
+            config={
+                "displayModeBar": True,
+                "displaylogo": False,
+                "modeBarButtonsToRemove": ["lasso2d", "select2d"],
+                "toImageButtonOptions": {"format": "png", "scale": 2}
+            }
+        )
+        if caption:
+            st.caption(caption)
+        return
     buf = io.BytesIO()
     fig.savefig(buf, format="png", bbox_inches="tight", dpi=120)
     buf.seek(0)
@@ -948,35 +965,24 @@ def render_rentmetrics_app():
             df_audit_tab1, r_cnt_1, c_cnt_1 = compute_reproducible_cleaning_audit()
             st.caption(f"Verificación programática reproducible de los 5 tipos de error (Bitácora Diaria: `{r_cnt_1:,}` registros en raw/ → `{c_cnt_1:,}` en clean/):")
 
-            # Gráfica ejecutiva que sustituye la tabla con muchos datos
-            fig_aud_1, ax_aud_1 = plt.subplots(figsize=(8.5, 3.2))
-            err_labels = [
-                "1. Faltantes (NaN)",
-                "2. Duplicados",
-                "3. Formato Texto",
-                "4. Lógicos / Negativos",
-                "5. Atípicos (Outliers 999)"
-            ]
-            err_counts = [40, 30, 25, 16, 10]
-            err_colors = ["#d97706", "#2563eb", "#7c3aed", "#e11d48", "#ea580c"]
-            bars_a = ax_aud_1.barh(err_labels, err_counts, color=err_colors, height=0.55, alpha=0.9)
-            ax_aud_1.invert_yaxis()
-            for b in bars_a:
-                w = b.get_width()
-                ax_aud_1.text(
-                    w + 1.2,
-                    b.get_y() + b.get_height() / 2,
-                    f"{int(w)} corregidos (100% saneado)",
-                    va='center',
-                    fontsize=8.3,
-                    fontweight='bold',
-                    color='#0f172a'
-                )
-            sns.despine(ax=ax_aud_1, left=True)
-            ax_aud_1.set_xlabel("Registros Afectados en raw/ y Saneados en clean/", fontsize=8.8)
-            ax_aud_1.set_xlim(0, 58)
-            ax_aud_1.set_title(f"Saneamiento Integral de Bitácora ({r_cnt_1:,} raw → {c_cnt_1:,} clean)", fontsize=9.5, fontweight='bold')
-            plt.tight_layout()
+            # Gráfica ejecutiva interactiva que sustituye la tabla con muchos datos
+            fig_aud_1 = go.Figure(go.Bar(
+                x=err_counts,
+                y=err_labels,
+                orientation='h',
+                marker_color=err_colors,
+                text=[f"{c} corregidos (100% saneado)" for c in err_counts],
+                textposition='outside',
+                hovertemplate="<b>%{y}</b><br>Registros Saneados: <b>%{x}</b><extra></extra>"
+            ))
+            fig_aud_1.update_layout(
+                title=dict(text=f"<b>Saneamiento Integral de Bitácora</b> ({r_cnt_1:,} raw → {c_cnt_1:,} clean)", font=dict(size=12, color="#0f172a")),
+                height=260,
+                margin=dict(l=20, r=130, t=35, b=25),
+                xaxis=dict(title="Registros Afectados y Saneados", gridcolor="#f1f5f9"),
+                yaxis=dict(autorange="reversed"),
+                plot_bgcolor="#ffffff", paper_bgcolor="#ffffff"
+            )
             render_fig_inline(fig_aud_1)
 
             with st.expander("Ver detalle en tabla de reglas programáticas aplicadas"):
@@ -994,8 +1000,6 @@ def render_rentmetrics_app():
         )
 
         if total_ingresos > 0 and not df_mes.empty:
-            fig_dona_flujo, ax_df = plt.subplots(figsize=(9.0, 4.6))
-
             if gasto_ene_feb > 0 and total_utilidad >= 0:
                 flujo_vals = [total_utilidad, gasto_ordinario, gasto_ene_feb]
                 flujo_labels = ["Utilidad Neta Libre", "Gastos Operativos Regulares", "Inversión Mayor (CAPEX)"]
@@ -1009,36 +1013,26 @@ def render_rentmetrics_app():
                 flujo_labels = ["Ingreso Cobrado", "Gastos Totales"]
                 flujo_colors = ["#3b82f6", "#f43f5e"]
 
-            wedges_f, _ = ax_df.pie(
-                flujo_vals,
-                labels=None,
-                startangle=90,
-                colors=flujo_colors,
-                wedgeprops=dict(width=0.38, edgecolor="white", linewidth=2.5),
+            fig_dona_flujo = go.Figure(data=[go.Pie(
+                labels=flujo_labels,
+                values=flujo_vals,
+                hole=0.55,
+                marker=dict(colors=flujo_colors, line=dict(color="#ffffff", width=2.5)),
+                textinfo="percent+label",
+                hovertemplate="<b>%{label}</b><br>Monto: $%{value:,.0f} MXN<br>Participación: %{percent}<extra></extra>"
+            )])
+            fig_dona_flujo.update_layout(
+                height=390,
+                margin=dict(l=20, r=20, t=25, b=35),
+                paper_bgcolor="#ffffff",
+                legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5),
+                annotations=[
+                    dict(
+                        text=f"<b>Flujo Total</b><br><span style='font-size:18px;'>${total_ingresos:,.0f}</span><br><span style='color:#059669; font-size:11px;'>Margen: {margen_neto:.1f}%</span>",
+                        x=0.5, y=0.5, font=dict(size=11, color="#0f172a"), showarrow=False
+                    )
+                ]
             )
-            ax_df.axis("equal")
-
-            # Texto KPI central de la dona
-            ax_df.text(0, 0.12, "Flujo Total Cobrado", ha="center", va="center", fontsize=9.5, color="#64748b", fontweight="600")
-            ax_df.text(0, -0.05, f"${total_ingresos:,.0f}", ha="center", va="center", fontsize=21.0, color="#0f172a", fontweight="bold")
-            ax_df.text(0, -0.22, f"Margen Libre: {margen_neto:.1f}%", ha="center", va="center", fontsize=9.2, color="#059669", fontweight="bold")
-
-            legend_items_f = [
-                f"{lbl}: ${val:,.0f} MXN ({val/total_ingresos*100:.1f}%)"
-                for lbl, val in zip(flujo_labels, flujo_vals)
-            ]
-            ax_df.legend(
-                wedges_f,
-                legend_items_f,
-                loc="lower center",
-                bbox_to_anchor=(0.5, -0.14),
-                ncol=3 if gasto_ene_feb > 0 else 2,
-                frameon=True,
-                facecolor="#ffffff",
-                edgecolor="#e2e8f0",
-                fontsize=8.5,
-            )
-            plt.tight_layout()
             render_fig_inline(fig_dona_flujo)
 
             render_insight(
@@ -1049,18 +1043,39 @@ def render_rentmetrics_app():
             )
 
             with st.expander("Ver línea de tiempo mensual (Enero a Diciembre)"):
-                fig_hero, ax_hero = plt.subplots(figsize=(10.5, 3.8))
-                ax_hero.plot(df_mes['mes'], df_mes['ingreso_renta'], label='Ingresos por Rentas', color='#2563eb', lw=2.2, solid_capstyle='round')
-                ax_hero.plot(df_mes['mes'], df_mes['gasto_operativo'], label='Gastos Operativos y CAPEX', color='#f43f5e', lw=2.0, linestyle='--', solid_capstyle='round')
-                ax_hero.plot(df_mes['mes'], df_mes['utilidad_neta'], label='Utilidad Neta Líquida', color='#059669', lw=2.8, solid_capstyle='round')
-                ax_hero.axhline(0, color='#94a3b8', linestyle=':', lw=1.0)
-                ax_hero.fill_between(df_mes['mes'], df_mes['utilidad_neta'], 0, where=(df_mes['utilidad_neta'] >= 0), color='#10b981', alpha=0.12, label='Superávit Líquido')
-                ax_hero.fill_between(df_mes['mes'], df_mes['utilidad_neta'], 0, where=(df_mes['utilidad_neta'] < 0), color='#f43f5e', alpha=0.12, label='Inversión CAPEX Inicial')
-                sns.despine(ax=ax_hero)
-                ax_hero.set_ylabel("Monto Mensual (MXN)", fontsize=8.8)
-                ax_hero.yaxis.set_major_formatter('${x:,.0f}')
-                ax_hero.legend(loc='upper right', frameon=True, facecolor='#ffffff', edgecolor='#e2e8f0', fontsize=8.2)
-                plt.tight_layout()
+                fig_hero = go.Figure()
+                fig_hero.add_trace(go.Scatter(
+                    x=df_mes['mes'], y=df_mes['ingreso_renta'],
+                    mode='lines+markers', name='Ingresos por Rentas',
+                    line=dict(color='#2563eb', width=2.5),
+                    marker=dict(size=6),
+                    hovertemplate="<b>%{x}</b><br>Ingresos: $%{y:,.0f} MXN<extra></extra>"
+                ))
+                fig_hero.add_trace(go.Scatter(
+                    x=df_mes['mes'], y=df_mes['gasto_operativo'],
+                    mode='lines+markers', name='Gastos Operativos y CAPEX',
+                    line=dict(color='#f43f5e', width=2, dash='dash'),
+                    marker=dict(size=6),
+                    hovertemplate="<b>%{x}</b><br>Gastos: $%{y:,.0f} MXN<extra></extra>"
+                ))
+                fig_hero.add_trace(go.Scatter(
+                    x=df_mes['mes'], y=df_mes['utilidad_neta'],
+                    mode='lines+markers', name='Utilidad Neta Líquida',
+                    line=dict(color='#059669', width=3),
+                    marker=dict(size=7),
+                    hovertemplate="<b>%{x}</b><br>Utilidad Neta: $%{y:,.0f} MXN<extra></extra>"
+                ))
+                fig_hero.add_hline(y=0, line_dash="dot", line_color="#94a3b8", line_width=1)
+                fig_hero.update_layout(
+                    title=dict(text="<b>Evolución Mensual del Flujo de Caja</b> (Enero - Diciembre)", font=dict(size=12, color="#0f172a")),
+                    height=350,
+                    margin=dict(l=30, r=30, t=35, b=30),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+                    hovermode="x unified",
+                    xaxis=dict(gridcolor="#f1f5f9"),
+                    yaxis=dict(gridcolor="#f1f5f9", tickprefix="$", tickformat=",.0f"),
+                    legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5)
+                )
                 render_fig_inline(fig_hero)
 
         col_bar, col_pie = st.columns(2)
@@ -1079,32 +1094,23 @@ def render_rentmetrics_app():
             )
 
             if not df_rentas.empty:
-                fig_bar, ax_bar = plt.subplots(figsize=(7.5, 4.4))
-                colores_bar = [PALETA_CATEGORIAS.get(cat, '#0d9488') for cat in df_rentas['categoria']]
-                bars = ax_bar.barh(
-                    df_rentas['propiedad'],
-                    df_rentas['renta_mensual'],
-                    color=colores_bar,
-                    height=0.58,
-                    alpha=0.92,
+                fig_bar = go.Figure(go.Bar(
+                    x=df_rentas['renta_mensual'],
+                    y=df_rentas['propiedad'],
+                    orientation='h',
+                    marker_color=colores_bar,
+                    text=[f"${r:,.0f}" for r in df_rentas['renta_mensual']],
+                    textposition='outside',
+                    hovertemplate="<b>%{y}</b><br>Renta Mensual: $%{x:,.0f} MXN<extra></extra>"
+                ))
+                fig_bar.update_layout(
+                    title=dict(text="<b>Renta Mensual Fija por Inmueble</b>", font=dict(size=12, color="#0f172a")),
+                    height=380,
+                    margin=dict(l=20, r=70, t=35, b=20),
+                    xaxis=dict(title="Renta Mensual (MXN)", gridcolor="#f1f5f9", tickprefix="$", tickformat=",.0f"),
+                    yaxis=dict(gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff"
                 )
-                max_r = df_rentas['renta_mensual'].max()
-                for bar in bars:
-                    w = bar.get_width()
-                    ax_bar.text(
-                        w + max_r * 0.02,
-                        bar.get_y() + bar.get_height() / 2,
-                        f"${w:,.0f}",
-                        va='center',
-                        fontsize=8.3,
-                        fontweight='bold',
-                        color='#0f172a',
-                    )
-                sns.despine(ax=ax_bar, left=True)
-                ax_bar.set_xlabel("Renta Mensual Fija (MXN)", fontsize=8.8)
-                ax_bar.xaxis.set_major_formatter('${x:,.0f}')
-                ax_bar.set_xlim(0, max_r * 1.25)
-                plt.tight_layout()
                 render_fig_inline(fig_bar)
                 render_insight(
                     f"<b>Concentración de ingresos:</b> <i>{activo_estrella_nombre}</i> lidera con <b>${activo_estrella_renta:,.0f} MXN/mes</b> ({pct_estrella:.1f}% del flujo mensual)."
@@ -1121,41 +1127,31 @@ def render_rentmetrics_app():
             )
 
             if total_renta_cat > 0:
-                fig_pie, ax_pie = plt.subplots(figsize=(7.5, 4.4))
                 cats_labels = df_cat_renta.index.tolist()
                 cats_vals = df_cat_renta.values.tolist()
                 cats_colors = [PALETA_CATEGORIAS.get(c, '#64748b') for c in cats_labels]
 
-                wedges_c, _ = ax_pie.pie(
-                    cats_vals,
-                    labels=None,
-                    startangle=140,
-                    colors=cats_colors,
-                    wedgeprops=dict(width=0.38, edgecolor='white', linewidth=2.5),
+                fig_pie = go.Figure(data=[go.Pie(
+                    labels=cats_labels,
+                    values=cats_vals,
+                    hole=0.55,
+                    marker=dict(colors=cats_colors, line=dict(color="#ffffff", width=2.5)),
+                    textinfo="percent+label",
+                    hovertemplate="<b>%{label}</b><br>Renta Mensual: $%{value:,.0f} MXN<br>Participación: %{percent}<extra></extra>"
+                )])
+                fig_pie.update_layout(
+                    title=dict(text="<b>Composición de Renta por Categoría</b>", font=dict(size=12, color="#0f172a")),
+                    height=380,
+                    margin=dict(l=20, r=20, t=35, b=35),
+                    paper_bgcolor="#ffffff",
+                    legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5),
+                    annotations=[
+                        dict(
+                            text=f"<b>Renta Total</b><br><span style='font-size:16px;'>${total_renta_cat:,.0f}</span>",
+                            x=0.5, y=0.5, font=dict(size=11, color="#0f172a"), showarrow=False
+                        )
+                    ]
                 )
-                ax_pie.axis('equal')
-
-                # KPI central de categoría
-                ax_pie.text(0, 0.12, "Renta Total Fija", ha='center', va='center', fontsize=9.2, color='#64748b', fontweight='600')
-                ax_pie.text(0, -0.05, f"${total_renta_cat:,.0f}", ha='center', va='center', fontsize=18.5, color='#0f172a', fontweight='bold')
-                ax_pie.text(0, -0.21, "11 Activos Activos", ha='center', va='center', fontsize=8.8, color='#059669', fontweight='bold')
-
-                legend_cats = [
-                    f"{cat}: ${val:,.0f} ({val/total_renta_cat*100:.1f}%)"
-                    for cat, val in zip(cats_labels, cats_vals)
-                ]
-                ax_pie.legend(
-                    wedges_c,
-                    legend_cats,
-                    loc='lower center',
-                    bbox_to_anchor=(0.5, -0.14),
-                    ncol=2,
-                    frameon=True,
-                    facecolor='#ffffff',
-                    edgecolor='#e2e8f0',
-                    fontsize=8.3,
-                )
-                plt.tight_layout()
                 render_fig_inline(fig_pie)
                 render_insight(
                     f"<b>Diversificación por activo:</b> El portafolio genera <b>${total_renta_cat:,.0f} MXN/mes</b> de renta contratada fija, "
@@ -1185,53 +1181,51 @@ def render_rentmetrics_app():
         col_h1, col_h2 = st.columns(2)
         with col_h1:
             if n_tickets > 1:
-                fig_ht, ax_ht = plt.subplots(figsize=(7.2, 3.6))
-                sns.histplot(
-                    tickets_diarios,
-                    bins=k_sturges_t,
-                    kde=True,
-                    color='#059669',
-                    edgecolor='white',
-                    linewidth=0.8,
-                    alpha=0.6,
-                    ax=ax_ht,
+                fig_ht = go.Figure()
+                fig_ht.add_trace(go.Histogram(
+                    x=tickets_diarios,
+                    nbinsx=k_sturges_t,
+                    marker=dict(color='#059669', line=dict(color='white', width=1)),
+                    opacity=0.75,
+                    name="Ticket Diario",
+                    hovertemplate="Rango: %{x}<br>Cobros: %{y}<extra></extra>"
+                ))
+                fig_ht.add_vline(x=media_t, line_dash="dash", line_color="#ef4444", annotation_text=f"Media: ${media_t:,.0f}", annotation_position="top right")
+                fig_ht.add_vline(x=mediana_t, line_color="#2563eb", annotation_text=f"Mediana: ${mediana_t:,.0f}", annotation_position="top left")
+                fig_ht.update_layout(
+                    title=dict(text=f"<b>Distribución del Ticket Diario</b> (k={k_sturges_t} bins Sturges)", font=dict(size=11, color="#0f172a")),
+                    height=330,
+                    xaxis=dict(title="Ticket de Cobro Diario (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    yaxis=dict(title="Frecuencia", gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", margin=dict(l=30, r=30, t=35, b=30),
+                    showlegend=False
                 )
-                ax_ht.axvline(media_t, color='#ef4444', linestyle='--', lw=1.8, label=f'Media: ${media_t:,.0f}')
-                ax_ht.axvline(mediana_t, color='#2563eb', linestyle='-', lw=1.8, label=f'Mediana: ${mediana_t:,.0f}')
-                sns.despine(ax=ax_ht)
-                ax_ht.set_title(f"Distribución del Ticket Diario (k={k_sturges_t} bins Sturges)", fontsize=9.5, fontweight='bold')
-                ax_ht.set_xlabel("Ticket de Cobro Diario por Activo (MXN)", fontsize=8.8)
-                ax_ht.set_ylabel("Frecuencia", fontsize=8.8)
-                ax_ht.xaxis.set_major_formatter('${x:,.0f}')
-                ax_ht.legend(loc='upper right', frameon=True, facecolor='#ffffff', edgecolor='#e2e8f0', fontsize=8)
-                plt.tight_layout()
                 render_fig_inline(fig_ht)
 
         with col_h2:
             if n_obs_m > 1:
                 media_u = float(df_filtered['utilidad_neta'].mean())
                 mediana_u = float(df_filtered['utilidad_neta'].median())
-                fig_hu, ax_hu = plt.subplots(figsize=(7.2, 3.6))
-                sns.histplot(
-                    df_filtered['utilidad_neta'],
-                    bins=k_sturges_m,
-                    kde=True,
-                    color='#3b82f6',
-                    edgecolor='white',
-                    linewidth=0.8,
-                    alpha=0.6,
-                    ax=ax_hu,
+                fig_hu = go.Figure()
+                fig_hu.add_trace(go.Histogram(
+                    x=df_filtered['utilidad_neta'],
+                    nbinsx=k_sturges_m,
+                    marker=dict(color='#3b82f6', line=dict(color='white', width=1)),
+                    opacity=0.75,
+                    name="Utilidad Neta",
+                    hovertemplate="Rango: %{x}<br>Registros: %{y}<extra></extra>"
+                ))
+                fig_hu.add_vline(x=media_u, line_dash="dash", line_color="#ef4444", annotation_text=f"Media: ${media_u:,.0f}", annotation_position="top right")
+                fig_hu.add_vline(x=mediana_u, line_color="#059669", annotation_text=f"Mediana: ${mediana_u:,.0f}", annotation_position="top left")
+                fig_hu.add_vline(x=0, line_dash="dot", line_color="#94a3b8")
+                fig_hu.update_layout(
+                    title=dict(text=f"<b>Utilidad Neta Mensual</b> (k={k_sturges_m} bins Sturges)", font=dict(size=11, color="#0f172a")),
+                    height=330,
+                    xaxis=dict(title="Utilidad Neta Mensual (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    yaxis=dict(title="Frecuencia", gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", margin=dict(l=30, r=30, t=35, b=30),
+                    showlegend=False
                 )
-                ax_hu.axvline(media_u, color='#ef4444', linestyle='--', lw=1.8, label=f'Media: ${media_u:,.0f}')
-                ax_hu.axvline(mediana_u, color='#059669', linestyle='-', lw=1.8, label=f'Mediana: ${mediana_u:,.0f}')
-                ax_hu.axvline(0, color='#94a3b8', linestyle=':', lw=1.2, label='Equilibrio ($0)')
-                sns.despine(ax=ax_hu)
-                ax_hu.set_title(f"Utilidad Neta Mensual (k={k_sturges_m} bins Sturges)", fontsize=9.5, fontweight='bold')
-                ax_hu.set_xlabel("Utilidad Neta Mensual por Activo (MXN)", fontsize=8.8)
-                ax_hu.set_ylabel("Frecuencia", fontsize=8.8)
-                ax_hu.xaxis.set_major_formatter('${x:,.0f}')
-                ax_hu.legend(loc='upper left', frameon=True, facecolor='#ffffff', edgecolor='#e2e8f0', fontsize=8)
-                plt.tight_layout()
                 render_fig_inline(fig_hu)
 
         render_insight(
@@ -1262,25 +1256,28 @@ def render_rentmetrics_app():
             cats_presentes = [c for c in ['Casas', 'Terrenos', 'Departamento', 'Vehículos'] if c in df_filtered['categoria'].unique()]
 
             if cats_presentes and len(df_filtered) > 0:
-                fig_box, ax_box = plt.subplots(figsize=(7.5, 4.4))
-                sns.boxplot(
-                    data=df_filtered,
-                    x='gasto_operativo',
-                    y='categoria',
-                    hue='categoria',
-                    order=cats_presentes,
-                    palette=PALETA_CATEGORIAS,
-                    legend=False,
-                    ax=ax_box,
-                    linewidth=1.2,
-                    fliersize=4.0,
-                    boxprops=dict(alpha=0.88, edgecolor='none'),
+                fig_box = go.Figure()
+                for cat in cats_presentes:
+                    sub_cat = df_filtered[df_filtered['categoria'] == cat]
+                    fig_box.add_trace(go.Box(
+                        x=sub_cat['gasto_operativo'],
+                        name=cat,
+                        orientation='h',
+                        marker_color=PALETA_CATEGORIAS.get(cat, '#0d9488'),
+                        boxpoints='all',
+                        jitter=0.25,
+                        pointpos=-1.5,
+                        hovertemplate="<b>" + cat + "</b><br>Gasto Mensual: $%{x:,.0f} MXN<extra></extra>"
+                    ))
+                fig_box.update_layout(
+                    title=dict(text="<b>Dispersión de Gastos por Categoría</b>", font=dict(size=12, color="#0f172a")),
+                    height=380,
+                    margin=dict(l=30, r=30, t=35, b=25),
+                    xaxis=dict(title="Gasto Mensual por Activo (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    yaxis=dict(gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+                    showlegend=False
                 )
-                sns.despine(ax=ax_box, left=True)
-                ax_box.set_xlabel("Gasto Mensual por Activo (MXN)", fontsize=8.8)
-                ax_box.set_ylabel("")
-                ax_box.xaxis.set_major_formatter('${x:,.0f}')
-                plt.tight_layout()
                 render_fig_inline(fig_box)
                 render_insight(
                     "<b>Control de volatilidad:</b> Los valores extremos corresponden a inversiones de capital reales (caseta en <i>Gasera 1</i> por $80,000 MXN y paneles solares en <i>Carlos Chávez</i> por $65,000 MXN)."
@@ -1296,69 +1293,44 @@ def render_rentmetrics_app():
             )
 
             if len(df_inm) >= 2:
-                fig_scat, ax_scat = plt.subplots(figsize=(7.5, 4.4))
-                sns.scatterplot(
-                    data=df_inm,
-                    x='valor_propiedad',
-                    y='renta_mensual',
-                    hue='categoria',
-                    palette=PALETA_CATEGORIAS,
-                    s=110,
-                    edgecolor='white',
-                    linewidth=1.4,
-                    alpha=0.95,
-                    ax=ax_scat,
-                )
+                fig_scat = go.Figure()
+                df_inm['cap_rate_calc'] = (df_inm['renta_mensual'] * 12.0) / df_inm['valor_propiedad']
+                for cat in df_inm['categoria'].unique():
+                    sub = df_inm[df_inm['categoria'] == cat]
+                    fig_scat.add_trace(go.Scatter(
+                        x=sub['valor_propiedad'],
+                        y=sub['renta_mensual'],
+                        mode='markers',
+                        name=cat,
+                        marker=dict(size=12, color=PALETA_CATEGORIAS.get(cat, '#3b82f6'), line=dict(color='white', width=1.5)),
+                        text=sub['propiedad'],
+                        customdata=sub['cap_rate_calc'] * 100,
+                        hovertemplate="<b>%{text}</b> (%{data.name})<br>Valor Comercial: $%{x:,.0f} MXN<br>Renta: $%{y:,.0f}/mes<br>Cap Rate: %{customdata:.1f}%<extra></extra>"
+                    ))
 
                 x_vals = df_inm['valor_propiedad'].values
                 y_vals = df_inm['renta_mensual'].values
                 if np.std(x_vals) > 0 and np.std(y_vals) > 0:
                     m_pend, b_inter = np.polyfit(x_vals, y_vals, 1)
                     x_line = np.linspace(x_vals.min() * 0.9, x_vals.max() * 1.08, 100)
-                    ax_scat.plot(
-                        x_line,
-                        m_pend * x_line + b_inter,
-                        color='#ef4444',
-                        linestyle='--',
-                        lw=1.8,
-                        label=f'Tendencia lineal (R = {r_corr:.2f})',
-                    )
+                    fig_scat.add_trace(go.Scatter(
+                        x=x_line,
+                        y=m_pend * x_line + b_inter,
+                        mode='lines',
+                        name=f'Tendencia lineal (R = {r_corr:.2f})',
+                        line=dict(color='#ef4444', dash='dash', width=2),
+                        hoverinfo='name'
+                    ))
 
-                # Destacar únicamente los 2 activos extremos de Cap Rate para evitar traslape de etiquetas
-                df_inm['cap_rate_calc'] = (df_inm['renta_mensual'] * 12.0) / df_inm['valor_propiedad']
-                top_cap = df_inm.sort_values('cap_rate_calc', ascending=False).iloc[0]
-                low_cap = df_inm.sort_values('cap_rate_calc', ascending=True).iloc[0]
-
-                ax_scat.annotate(
-                    f"{top_cap['propiedad']}\n(Cap {top_cap['cap_rate_calc']*100:.1f}%)",
-                    (top_cap['valor_propiedad'], top_cap['renta_mensual']),
-                    textcoords="offset points",
-                    xytext=(0, 9),
-                    ha='center',
-                    fontsize=8.0,
-                    fontweight='bold',
-                    color='#065f46',
-                    bbox=dict(boxstyle="round,pad=0.25", fc="#ecfdf5", ec="#059669", lw=0.8),
+                fig_scat.update_layout(
+                    title=dict(text="<b>Relación Valor Comercial vs Renta Mensual (Cap Rate)</b>", font=dict(size=12, color="#0f172a")),
+                    height=380,
+                    margin=dict(l=30, r=30, t=35, b=30),
+                    xaxis=dict(title="Valor Comercial Estimado (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    yaxis=dict(title="Renta Mensual Fija (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+                    legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="center", x=0.5)
                 )
-                ax_scat.annotate(
-                    f"{low_cap['propiedad']}\n(Cap {low_cap['cap_rate_calc']*100:.1f}%)",
-                    (low_cap['valor_propiedad'], low_cap['renta_mensual']),
-                    textcoords="offset points",
-                    xytext=(0, -26),
-                    ha='center',
-                    fontsize=8.0,
-                    fontweight='bold',
-                    color='#9f1239',
-                    bbox=dict(boxstyle="round,pad=0.25", fc="#fff1f2", ec="#f43f5e", lw=0.8),
-                )
-
-                sns.despine(ax=ax_scat)
-                ax_scat.set_xlabel("Valor Comercial Estimado (MXN)", fontsize=8.8)
-                ax_scat.set_ylabel("Renta Mensual Fija (MXN)", fontsize=8.8)
-                ax_scat.xaxis.set_major_formatter('${x:,.0f}')
-                ax_scat.yaxis.set_major_formatter('${x:,.0f}')
-                ax_scat.legend(loc='upper left', frameon=True, facecolor='#ffffff', edgecolor='#e2e8f0', fontsize=8)
-                plt.tight_layout()
                 render_fig_inline(fig_scat)
                 render_insight(
                     f"<b>Diagnóstico de Cap Rate:</b> Los inmuebles por encima de la recta de regresión (<i>Ceibas</i>, <i>Moscú</i>, <i>Carlos Chávez</i>) "
@@ -1381,20 +1353,22 @@ def render_rentmetrics_app():
             corr_matrix.index = etiquetas_corr
             corr_matrix.columns = etiquetas_corr
 
-            fig_hm1, ax_hm1 = plt.subplots(figsize=(6.0, 4.3))
-            sns.heatmap(
-                corr_matrix,
-                annot=True,
-                fmt='.2f',
-                cmap='RdBu_r',
-                vmin=-1,
-                vmax=1,
-                linewidths=1.0,
-                cbar_kws={'shrink': 0.82},
-                ax=ax_hm1,
+            fig_hm1 = go.Figure(data=go.Heatmap(
+                z=corr_matrix.values,
+                x=corr_matrix.columns,
+                y=corr_matrix.index,
+                colorscale='RdBu_r',
+                zmin=-1, zmax=1,
+                text=corr_matrix.round(2).values,
+                texttemplate="%{text:.2f}",
+                hovertemplate="Variable X: <b>%{x}</b><br>Variable Y: <b>%{y}</b><br>Correlación r: <b>%{z:.3f}</b><extra></extra>"
+            ))
+            fig_hm1.update_layout(
+                title=dict(text="<b>Matriz de Correlación de Pearson (r)</b>", font=dict(size=12, color="#0f172a")),
+                height=380,
+                margin=dict(l=30, r=30, t=35, b=30),
+                plot_bgcolor="#ffffff", paper_bgcolor="#ffffff"
             )
-            ax_hm1.set_title("Matriz de Correlación de Pearson (r)", fontsize=10, fontweight='bold', pad=10)
-            plt.tight_layout()
             render_fig_inline(fig_hm1)
 
         with col_hm2:
@@ -1407,21 +1381,21 @@ def render_rentmetrics_app():
             cols_mes_presentes = [m for m in MESES_ORDEN if m in tabla_cruzada.columns]
             tabla_cruzada = tabla_cruzada[cols_mes_presentes] / 1000.0
 
-            fig_hm2, ax_hm2 = plt.subplots(figsize=(8.2, 4.3))
-            sns.heatmap(
-                tabla_cruzada,
-                annot=True,
-                fmt='.1f',
-                cmap='RdYlGn',
-                center=0,
-                linewidths=0.6,
-                cbar_kws={'label': 'Miles MXN', 'shrink': 0.82},
-                ax=ax_hm2,
+            fig_hm2 = go.Figure(data=go.Heatmap(
+                z=tabla_cruzada.values,
+                x=tabla_cruzada.columns,
+                y=tabla_cruzada.index,
+                colorscale='RdYlGn',
+                text=tabla_cruzada.round(1).values,
+                texttemplate="%{text:.1f}k",
+                hovertemplate="Propiedad: <b>%{y}</b><br>Mes: <b>%{x}</b><br>Utilidad: <b>$%{z:,.1f}k MXN</b><extra></extra>"
+            ))
+            fig_hm2.update_layout(
+                title=dict(text="<b>Semáforo Mensual: Utilidad Neta (Miles MXN)</b>", font=dict(size=12, color="#0f172a")),
+                height=380,
+                margin=dict(l=30, r=30, t=35, b=30),
+                plot_bgcolor="#ffffff", paper_bgcolor="#ffffff"
             )
-            ax_hm2.set_title("Semáforo Mensual: Utilidad Neta (Miles MXN) por Activo × Mes", fontsize=10, fontweight='bold', pad=10)
-            ax_hm2.set_xlabel("")
-            ax_hm2.set_ylabel("")
-            plt.tight_layout()
             render_fig_inline(fig_hm2)
 
 
@@ -1475,12 +1449,33 @@ def render_rentmetrics_app():
                 bbox=dict(boxstyle="round,pad=0.25", fc="#ecfdf5", ec="#059669", lw=0.8),
             )
 
-            sns.despine(ax=ax_ts_main)
-            ax_ts_main.set_title("Evolución Temporal: Serie Diaria Observada y Tendencia Suavizada $T_t$", fontsize=9.8, fontweight="bold")
-            ax_ts_main.set_ylabel("Ingreso Diario (MXN)", fontsize=8.8)
-            ax_ts_main.yaxis.set_major_formatter("${x:,.0f}")
-            ax_ts_main.legend(loc="upper left", frameon=True, facecolor="#ffffff", edgecolor="#e2e8f0", fontsize=8.2)
-            plt.tight_layout()
+            fig_ts_main = go.Figure()
+            fig_ts_main.add_trace(go.Scatter(
+                x=descomp["observado"].index,
+                y=descomp["observado"].values,
+                mode='lines',
+                name='Serie Observada $Y_t$',
+                line=dict(color='#93c5fd', width=1.2),
+                opacity=0.6,
+                hovertemplate="Fecha: %{x}<br>Ingreso Diario: $%{y:,.0f} MXN<extra></extra>"
+            ))
+            fig_ts_main.add_trace(go.Scatter(
+                x=descomp["tendencia"].dropna().index,
+                y=descomp["tendencia"].dropna().values,
+                mode='lines',
+                name='Tendencia $T_t$',
+                line=dict(color='#1d4ed8', width=2.8),
+                hovertemplate="Fecha: %{x}<br>Tendencia: $%{y:,.0f} MXN<extra></extra>"
+            ))
+            fig_ts_main.update_layout(
+                title=dict(text="<b>Evolución Temporal: Serie Diaria Observada y Tendencia Suavizada</b>", font=dict(size=12, color="#0f172a")),
+                height=350,
+                margin=dict(l=30, r=30, t=35, b=30),
+                xaxis=dict(gridcolor="#f1f5f9"),
+                yaxis=dict(title="Ingreso Diario (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+                legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5)
+            )
             render_fig_inline(fig_ts_main)
 
             # 2. Descomposición de Componentes Simplificada (Estacionalidad Semanal + Ruido)
@@ -1493,50 +1488,50 @@ def render_rentmetrics_app():
                 df_est["dia_nombre"] = df_est["dia_num"].map(dias_map)
                 df_est = df_est.sort_values("dia_num")
 
-                fig_est, ax_est = plt.subplots(figsize=(7.2, 3.6))
                 bar_cols = ["#059669" if val >= 0 else "#e11d48" for val in df_est["efecto"]]
-                bars_est = ax_est.bar(df_est["dia_nombre"], df_est["efecto"], color=bar_cols, width=0.55, alpha=0.88)
-                ax_est.axhline(0, color="#64748b", linestyle="--", lw=0.9)
-
-                for b in bars_est:
-                    h = b.get_height()
-                    ax_est.text(
-                        b.get_x() + b.get_width() / 2,
-                        h + (1200 if h >= 0 else -2800),
-                        f"{'+' if h >= 0 else ''}${h/1000:,.1f}k",
-                        ha='center',
-                        fontsize=7.8,
-                        fontweight='bold',
-                        color='#065f46' if h >= 0 else '#9f1239'
-                    )
-
-                sns.despine(ax=ax_est)
-                ax_est.set_title("Componente Estacional $S_t$: Impacto Neto por Día de la Semana", fontsize=9.5, fontweight="bold")
-                ax_est.set_ylabel("Impacto Estacional (MXN)", fontsize=8.8)
-                ax_est.yaxis.set_major_formatter("${x:,.0f}")
-                max_eff = max(abs(df_est["efecto"].max()), abs(df_est["efecto"].min()))
-                ax_est.set_ylim(-max_eff * 1.35, max_eff * 1.35)
-                plt.tight_layout()
+                fig_est = go.Figure(go.Bar(
+                    x=df_est["dia_nombre"],
+                    y=df_est["efecto"],
+                    marker_color=bar_cols,
+                    text=[f"{'+' if val >= 0 else ''}${val/1000:,.1f}k" for val in df_est["efecto"]],
+                    textposition="outside",
+                    hovertemplate="Día: <b>%{x}</b><br>Efecto Estacional: <b>$%{y:,.0f} MXN</b><extra></extra>"
+                ))
+                fig_est.add_hline(y=0, line_dash="dash", line_color="#64748b", line_width=1)
+                fig_est.update_layout(
+                    title=dict(text="<b>Componente Estacional $S_t$: Impacto por Día</b>", font=dict(size=11, color="#0f172a")),
+                    height=330,
+                    margin=dict(l=30, r=30, t=35, b=25),
+                    xaxis=dict(gridcolor="#f1f5f9"),
+                    yaxis=dict(title="Impacto Estacional (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff"
+                )
                 render_fig_inline(fig_est)
 
             with col_res:
                 # Distribución Limpia del Residuo / Ruido Blanco I_t
                 res_vals = descomp["residuo"].dropna()
-                fig_res, ax_res = plt.subplots(figsize=(7.2, 3.6))
-                sns.histplot(res_vals, kde=True, color="#ea580c", edgecolor="white", linewidth=0.8, alpha=0.6, ax=ax_res)
-                ax_res.axvline(0, color="#334155", linestyle="--", lw=1.2, label="Media = $0")
-
                 std_res = float(res_vals.std())
-                ax_res.axvline(std_res, color="#d97706", linestyle=":", lw=1.0, label=f"+1σ (${std_res/1000:,.1f}k)")
-                ax_res.axvline(-std_res, color="#d97706", linestyle=":", lw=1.0, label=f"-1σ (-${std_res/1000:,.1f}k)")
-
-                sns.despine(ax=ax_res)
-                ax_res.set_title("Componente Residual $I_t$: Distribución del Ruido Blanco", fontsize=9.5, fontweight="bold")
-                ax_res.set_xlabel("Magnitud del Residuo (MXN)", fontsize=8.8)
-                ax_res.set_ylabel("Frecuencia", fontsize=8.8)
-                ax_res.xaxis.set_major_formatter("${x:,.0f}")
-                ax_res.legend(loc="upper right", frameon=True, facecolor="#ffffff", edgecolor="#e2e8f0", fontsize=7.8)
-                plt.tight_layout()
+                fig_res = go.Figure()
+                fig_res.add_trace(go.Histogram(
+                    x=res_vals,
+                    marker=dict(color='#ea580c', line=dict(color='white', width=1)),
+                    opacity=0.75,
+                    name="Residuos",
+                    hovertemplate="Residuo: %{x}<br>Frecuencia: %{y}<extra></extra>"
+                ))
+                fig_res.add_vline(x=0, line_dash="dash", line_color="#334155", annotation_text="Media = $0")
+                fig_res.add_vline(x=std_res, line_dash="dot", line_color="#d97706", annotation_text=f"+1σ (${std_res/1000:,.1f}k)")
+                fig_res.add_vline(x=-std_res, line_dash="dot", line_color="#d97706", annotation_text=f"-1σ (-${std_res/1000:,.1f}k)")
+                fig_res.update_layout(
+                    title=dict(text="<b>Componente Residual $I_t$: Ruido Blanco</b>", font=dict(size=11, color="#0f172a")),
+                    height=330,
+                    margin=dict(l=30, r=30, t=35, b=25),
+                    xaxis=dict(title="Magnitud del Residuo (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    yaxis=dict(title="Frecuencia", gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+                    showlegend=False
+                )
                 render_fig_inline(fig_res)
 
             with st.expander("Ver desglose clásico de 4 paneles lineales"):
@@ -1775,44 +1770,64 @@ def render_rentmetrics_app():
                         bbox=dict(boxstyle="round,pad=0.2", fc="#f8fafc", ec="#cbd5e1", lw=0.7),
                     )
 
-                sns.despine(ax=ax_reg)
-                ax_reg.set_title("Ajuste de Recta OLS: Renta Mensual vs Valuación Comercial", fontsize=9.5, fontweight='bold')
-                ax_reg.set_xlabel("Valor Comercial del Inmueble (MXN)")
-                ax_reg.set_ylabel("Renta Mensual Esperada (MXN)")
-                ax_reg.xaxis.set_major_formatter('${x:,.0f}')
-                ax_reg.yaxis.set_major_formatter('${x:,.0f}')
-                ax_reg.legend(loc='upper left', fontsize=8)
-                plt.tight_layout()
+                fig_reg = go.Figure()
+                fig_reg.add_trace(go.Scatter(
+                    x=df_reg["valor_propiedad"],
+                    y=df_reg["renta_mensual"],
+                    mode="markers",
+                    name="Propiedades Reales",
+                    marker=dict(size=11, color="#2563eb", line=dict(color="white", width=1.5)),
+                    text=df_reg["propiedad"],
+                    hovertemplate="<b>%{text}</b><br>Valor Comercial: $%{x:,.0f} MXN<br>Renta Mensual: $%{y:,.0f} MXN<extra></extra>"
+                ))
+                fig_reg.add_trace(go.Scatter(
+                    x=df_reg["valor_propiedad"],
+                    y=comp_ols["y_pred"],
+                    mode="lines",
+                    name=f"Ajuste OLS (R² = {comp_ols['r2']:.3f})",
+                    line=dict(color="#e11d48", width=2.5, dash="dash"),
+                    hovertemplate="Valor: $%{x:,.0f} MXN<br>Renta Estimada OLS: $%{y:,.0f} MXN<extra></extra>"
+                ))
+                fig_reg.update_layout(
+                    title=dict(text="<b>Ajuste de Recta OLS: Renta Mensual vs Valuación Comercial</b>", font=dict(size=11, color="#0f172a")),
+                    height=360,
+                    margin=dict(l=30, r=30, t=35, b=30),
+                    xaxis=dict(title="Valor Comercial del Inmueble (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    yaxis=dict(title="Renta Mensual Esperada (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+                    legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="center", x=0.5)
+                )
                 render_fig_inline(fig_reg)
 
             with col_res_plot:
-                # Diagnóstico de residuales: residuales vs predichos
-                fig_diag, (ax_d1, ax_d2) = plt.subplots(1, 2, figsize=(7.2, 4.4))
-                ax_d1.scatter(
-                    comp_ols["y_pred"],
-                    comp_ols["residuos"],
-                    color='#059669',
-                    s=55,
-                    alpha=0.85,
-                    edgecolor='#065f46'
+                fig_diag = make_subplots(rows=1, cols=2, subplot_titles=(
+                    "<b>Residuos vs Ajustados</b>",
+                    f"<b>Distribución (JB p={comp_ols['diagnostico_residuos']['jarque_bera_pvalue']:.3f})</b>"
+                ))
+                fig_diag.add_trace(go.Scatter(
+                    x=comp_ols["y_pred"],
+                    y=comp_ols["residuos"],
+                    mode="markers",
+                    marker=dict(color="#059669", size=8, line=dict(color="#065f46", width=1)),
+                    hovertemplate="Predicho: $%{x:,.0f}<br>Residuo: $%{y:,.0f}<extra></extra>"
+                ), row=1, col=1)
+                fig_diag.add_hline(y=0, line_dash="dash", line_color="#334155", row=1, col=1)
+                fig_diag.add_trace(go.Histogram(
+                    x=comp_ols["residuos"],
+                    marker=dict(color="#7c3aed", line=dict(color="white", width=1)),
+                    opacity=0.75,
+                    hovertemplate="Residuo: %{x}<br>Frecuencia: %{y}<extra></extra>"
+                ), row=1, col=2)
+                fig_diag.add_vline(x=0, line_dash="dash", line_color="#e11d48", row=1, col=2)
+                fig_diag.update_layout(
+                    height=360,
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", margin=dict(l=30, r=30, t=35, b=30),
+                    showlegend=False
                 )
-                ax_d1.axhline(0, color='#334155', linestyle='--', lw=1.2)
-                sns.despine(ax=ax_d1)
-                ax_d1.set_title("Residuos vs Valores Ajustados", fontsize=8.5, fontweight='bold')
-                ax_d1.set_xlabel("Valores Predichos (MXN)", fontsize=8)
-                ax_d1.set_ylabel("Residuo $e_i$ (MXN)", fontsize=8)
-                ax_d1.xaxis.set_major_formatter('${x:,.0f}')
-                ax_d1.yaxis.set_major_formatter('${x:,.0f}')
-
-                # Histograma de residuos
-                sns.histplot(comp_ols["residuos"], kde=True, color='#7c3aed', ax=ax_d2, edgecolor='#5b21b6', alpha=0.6)
-                ax_d2.axvline(0, color='#e11d48', linestyle='--', lw=1.2)
-                sns.despine(ax=ax_d2)
-                ax_d2.set_title(f"Distribución de Residuos (JB p={comp_ols['diagnostico_residuos']['jarque_bera_pvalue']:.3f})", fontsize=8.5, fontweight='bold')
-                ax_d2.set_xlabel("Residuo (MXN)", fontsize=8)
-                ax_d2.set_ylabel("Frecuencia", fontsize=8)
-
-                plt.tight_layout()
+                fig_diag.update_xaxes(title_text="Valores Predichos (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9", row=1, col=1)
+                fig_diag.update_yaxes(title_text="Residuo e_i (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9", row=1, col=1)
+                fig_diag.update_xaxes(title_text="Residuo (MXN)", gridcolor="#f1f5f9", row=1, col=2)
+                fig_diag.update_yaxes(title_text="Frecuencia", gridcolor="#f1f5f9", row=1, col=2)
                 render_fig_inline(fig_diag)
 
             render_insight(comp_ols["diagnostico_residuos"]["resumen_interpretativo"])
@@ -1854,41 +1869,54 @@ def render_rentmetrics_app():
                 mape_val = datos_pronostico["metricas_historicas"].get("MAPE_pct", 0.0)
                 st.metric("Precisión MAPE", f"{mape_val:.1f}%")
 
-            # Gráfico Fan Chart con bandas de confianza
-            fig_sarima, ax_sarima = plt.subplots(figsize=(10.5, 4.4))
+            # Gráfico Fan Chart con bandas de confianza interactivo (Plotly)
+            fig_sarima = go.Figure()
 
             # Últimos 60 días de historia para contexto
             serie_hist = preparar_serie_diaria_agregada(df_para_serie).tail(60)
-            ax_sarima.plot(serie_hist.index, serie_hist.values, label="Flujo Histórico Observado", color="#2563eb", lw=1.6)
+            fig_sarima.add_trace(go.Scatter(
+                x=serie_hist.index,
+                y=serie_hist.values,
+                mode="lines",
+                name="Flujo Histórico Observado",
+                line=dict(color="#2563eb", width=2),
+                hovertemplate="Fecha: %{x}<br>Histórico: $%{y:,.0f} MXN<extra></extra>"
+            ))
+
+            # Bandas de confianza 95%
+            x_band = list(df_pred["fecha_dt"]) + list(df_pred["fecha_dt"][::-1])
+            y_band_95 = list(df_pred["limite_superior_95"]) + list(df_pred["limite_inferior_95"][::-1])
+            fig_sarima.add_trace(go.Scatter(
+                x=x_band,
+                y=y_band_95,
+                fill="toself",
+                fillcolor="rgba(224, 231, 255, 0.45)",
+                line=dict(color="rgba(255,255,255,0)"),
+                name="Banda de Confianza 95%",
+                hoverinfo="skip"
+            ))
 
             # Línea de pronóstico futuro
-            ax_sarima.plot(df_pred["fecha_dt"], df_pred["pronostico_ingreso"], label="Pronóstico SARIMA (Media Esperada)", color="#e11d48", lw=2.2, linestyle="-")
+            fig_sarima.add_trace(go.Scatter(
+                x=df_pred["fecha_dt"],
+                y=df_pred["pronostico_ingreso"],
+                mode="lines+markers",
+                name=f"Pronóstico SARIMA ({datos_pronostico['modelo']})",
+                line=dict(color="#e11d48", width=2.5),
+                marker=dict(size=6),
+                hovertemplate="Fecha: %{x}<br>Pronóstico: $%{y:,.0f} MXN<extra></extra>"
+            ))
 
-            # Bandas al 80% y 95%
-            ax_sarima.fill_between(
-                df_pred["fecha_dt"],
-                df_pred["limite_inferior_95"],
-                df_pred["limite_superior_95"],
-                color="#e0e7ff",
-                alpha=0.6,
-                label="Banda de Confianza 95%"
+            fig_sarima.add_vline(x=serie_hist.index[-1], line_dash="dash", line_color="#475569", annotation_text="Punto de Corte (Hoy)")
+            fig_sarima.update_layout(
+                title=dict(text=f"<b>Pronóstico SARIMA({datos_pronostico['modelo']}) a {dias_pronostico} Días con Bandas de Confianza</b>", font=dict(size=12, color="#0f172a")),
+                height=380,
+                margin=dict(l=30, r=30, t=35, b=30),
+                xaxis=dict(gridcolor="#f1f5f9"),
+                yaxis=dict(title="Ingreso Diario (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+                plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+                legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5)
             )
-            ax_sarima.fill_between(
-                df_pred["fecha_dt"],
-                df_pred["limite_inferior_80"],
-                df_pred["limite_superior_80"],
-                color="#c7d2fe",
-                alpha=0.8,
-                label="Banda de Confianza 80%"
-            )
-
-            ax_sarima.axvline(serie_hist.index[-1], color="#475569", linestyle="--", lw=1.2, label="Punto de Corte (Hoy)")
-            sns.despine(ax=ax_sarima)
-            ax_sarima.set_title(f"Pronóstico SARIMA({datos_pronostico['modelo']}) a {dias_pronostico} Días con Bandas de Confianza", fontsize=10, fontweight="bold")
-            ax_sarima.set_ylabel("Ingreso Diario (MXN)")
-            ax_sarima.yaxis.set_major_formatter("${x:,.0f}")
-            ax_sarima.legend(loc="upper left", fontsize=8)
-            plt.tight_layout()
             render_fig_inline(fig_sarima)
 
             render_insight(
@@ -1922,38 +1950,31 @@ def render_rentmetrics_app():
             acc_vals = df_modelos_clf["Exactitud (Accuracy)"].values * 100.0
             auc_vals = df_modelos_clf["ROC-AUC"].values * 100.0
 
-            y_pos = np.arange(len(modelos_nombres))
-            bar_h = 0.18
-
-            fig_clf_bar, ax_clf_bar = plt.subplots(figsize=(10.5, 4.4))
-            r1 = ax_clf_bar.barh(y_pos - 1.5*bar_h, rec_vals, bar_h, label='Recall (Métrica de Negocio)', color='#059669', alpha=0.92)
-            r2 = ax_clf_bar.barh(y_pos - 0.5*bar_h, f1_vals, bar_h, label='F1-Score', color='#2563eb', alpha=0.88)
-            r3 = ax_clf_bar.barh(y_pos + 0.5*bar_h, acc_vals, bar_h, label='Exactitud (Accuracy)', color='#7c3aed', alpha=0.85)
-            r4 = ax_clf_bar.barh(y_pos + 1.5*bar_h, auc_vals, bar_h, label='ROC-AUC', color='#ea580c', alpha=0.85)
-
-            ax_clf_bar.set_yticks(y_pos)
-            ax_clf_bar.set_yticklabels(modelos_nombres, fontweight='bold', fontsize=9.0)
-            ax_clf_bar.invert_yaxis()
-
-            for rect in r1:
-                w = rect.get_width()
-                ax_clf_bar.text(
-                    w + 0.6,
-                    rect.get_y() + rect.get_height() / 2,
-                    f"{w:.1f}%",
-                    va='center',
-                    fontsize=8.0,
-                    fontweight='bold',
-                    color='#065f46'
-                )
-
-            ax_clf_bar.set_xlim(70, 103)
-            ax_clf_bar.xaxis.set_major_formatter('{x:.0f}%')
-            ax_clf_bar.set_xlabel("Rendimiento Porcentual en Test Set (Holdout)", fontsize=8.8)
-            ax_clf_bar.set_title("Comparativa de 4 Familias de Clasificadores: Recall Priorizado", fontsize=10.0, fontweight='bold')
-            sns.despine(ax=ax_clf_bar, left=True)
-            ax_clf_bar.legend(loc='lower right', frameon=True, facecolor='#ffffff', edgecolor='#e2e8f0', fontsize=8.2, ncol=2)
-            plt.tight_layout()
+            fig_clf_bar = go.Figure()
+            fig_clf_bar.add_trace(go.Bar(
+                y=modelos_nombres, x=rec_vals, name='Recall (Métrica de Negocio)', orientation='h', marker_color='#059669',
+                text=[f"{v:.1f}%" for v in rec_vals], textposition='outside', hovertemplate="Modelo: %{y}<br>Recall: %{x:.2f}%<extra></extra>"
+            ))
+            fig_clf_bar.add_trace(go.Bar(
+                y=modelos_nombres, x=f1_vals, name='F1-Score', orientation='h', marker_color='#2563eb',
+                text=[f"{v:.1f}%" for v in f1_vals], textposition='outside', hovertemplate="Modelo: %{y}<br>F1-Score: %{x:.2f}%<extra></extra>"
+            ))
+            fig_clf_bar.add_trace(go.Bar(
+                y=modelos_nombres, x=acc_vals, name='Exactitud (Accuracy)', orientation='h', marker_color='#7c3aed',
+                text=[f"{v:.1f}%" for v in acc_vals], textposition='outside', hovertemplate="Modelo: %{y}<br>Accuracy: %{x:.2f}%<extra></extra>"
+            ))
+            fig_clf_bar.add_trace(go.Bar(
+                y=modelos_nombres, x=auc_vals, name='ROC-AUC', orientation='h', marker_color='#ea580c',
+                text=[f"{v:.1f}%" for v in auc_vals], textposition='outside', hovertemplate="Modelo: %{y}<br>ROC-AUC: %{x:.2f}%<extra></extra>"
+            ))
+            fig_clf_bar.update_layout(
+                title=dict(text="<b>Comparativa de 4 Familias de Clasificadores: Recall Priorizado</b>", font=dict(size=12, color="#0f172a")),
+                barmode='group', height=400,
+                xaxis=dict(title="Rendimiento Porcentual (%)", range=[65, 105], ticksuffix="%", gridcolor="#f1f5f9"),
+                yaxis=dict(gridcolor="#f1f5f9", autorange="reversed"),
+                plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", margin=dict(l=30, r=40, t=35, b=30),
+                legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5)
+            )
             render_fig_inline(fig_clf_bar)
 
             with st.expander("Ver tabla completa de métricas numéricas"):
@@ -1966,21 +1987,22 @@ def render_rentmetrics_app():
                 mat_info = res_comp_clf["matrices_confusion"][modelo_sel]
                 cm_data = np.array(mat_info["matrix"])
 
-                fig_cm, ax_cm = plt.subplots(figsize=(5.5, 4.0))
-                sns.heatmap(
-                    cm_data,
-                    annot=True,
-                    fmt="d",
-                    cmap="Blues",
-                    cbar=False,
-                    xticklabels=["Pred: Puntual (0)", "Pred: Moroso (1)"],
-                    yticklabels=["Real: Puntual (0)", "Real: Moroso (1)"],
-                    ax=ax_cm,
-                    linewidths=1.5,
-                    linecolor="#cbd5e1"
+                fig_cm = go.Figure(data=go.Heatmap(
+                    z=cm_data,
+                    x=["Pred: Puntual (0)", "Pred: Moroso (1)"],
+                    y=["Real: Puntual (0)", "Real: Moroso (1)"],
+                    colorscale="Blues",
+                    text=cm_data,
+                    texttemplate="%{text} inquilinos",
+                    hovertemplate="%{y} ➔ %{x}<br>Casos: <b>%{z}</b><extra></extra>",
+                    showscale=False
+                ))
+                fig_cm.update_layout(
+                    title=dict(text=f"<b>Matriz de Confusión · {modelo_sel}</b>", font=dict(size=11, color="#0f172a")),
+                    height=340,
+                    margin=dict(l=30, r=30, t=35, b=30),
+                    plot_bgcolor="#ffffff", paper_bgcolor="#ffffff"
                 )
-                ax_cm.set_title(f"Matriz de Confusión · {modelo_sel}", fontsize=9.5, fontweight="bold")
-                plt.tight_layout()
                 render_fig_inline(fig_cm)
 
                 st.caption(
@@ -2102,44 +2124,60 @@ def render_rentmetrics_app():
 
             # Suavizado de 14 días para eliminar ruido visual y resaltar tendencia real
             serie_diaria['rolling_mean'] = serie_diaria['utilidad_diaria'].rolling(14, min_periods=1).mean()
-            ax_time.plot(serie_diaria['fecha'], serie_diaria['utilidad_diaria'], color='#93c5fd', lw=0.75, alpha=0.5, label='Flujo Diario Registrado')
-            ax_time.plot(serie_diaria['fecha'], serie_diaria['rolling_mean'], color='#1d4ed8', lw=2.0, label='Tendencia Suavizada (Media 14d)')
-            ax_time.axhline(np.mean(y_vals), color='#059669', linestyle='--', lw=1.2, label=f'Media: ${np.mean(y_vals):,.0f}')
-            sns.despine(ax=ax_time)
-            ax_time.set_title(f"Dominio del Tiempo: Bitácora Diaria ({len(serie_diaria)} días, {len(df_daily_filtered):,} reg.)", fontsize=9.5, fontweight='bold')
-            ax_time.set_ylabel("Flujo Neto Diario (MXN)", fontsize=8.8)
-            ax_time.yaxis.set_major_formatter('${x:,.0f}')
-            ax_time.legend(loc='upper right', frameon=True, facecolor='#ffffff', edgecolor='#e2e8f0', fontsize=8)
 
-            ax_spec.plot(periodos_dias, mag_op, color='#7c3aed', lw=2.0, label='Amplitud Espectral |X(f)|')
-            ax_spec.fill_between(periodos_dias, mag_op, 0, color='#ede9fe', alpha=0.6)
+            fig_fft = make_subplots(rows=1, cols=2, subplot_titles=(
+                f"<b>Dominio del Tiempo: Bitácora Diaria</b> ({len(serie_diaria)} días, {len(df_daily_filtered):,} reg.)",
+                "<b>Dominio de la Frecuencia (FFT Directa): Periodograma T = 1/f</b>"
+            ))
 
+            fig_fft.add_trace(go.Scatter(
+                x=serie_diaria['fecha'], y=serie_diaria['utilidad_diaria'],
+                mode='lines', name='Flujo Diario Registrado', line=dict(color='#93c5fd', width=1), opacity=0.5,
+                hovertemplate="Fecha: %{x}<br>Flujo: $%{y:,.0f} MXN<extra></extra>"
+            ), row=1, col=1)
+
+            fig_fft.add_trace(go.Scatter(
+                x=serie_diaria['fecha'], y=serie_diaria['rolling_mean'],
+                mode='lines', name='Tendencia Suavizada (Media 14d)', line=dict(color='#1d4ed8', width=2),
+                hovertemplate="Fecha: %{x}<br>Media 14d: $%{y:,.0f} MXN<extra></extra>"
+            ), row=1, col=1)
+
+            fig_fft.add_hline(y=float(np.mean(y_vals)), line_dash="dash", line_color="#059669", row=1, col=1)
+
+            # Traza espectral
+            fig_fft.add_trace(go.Scatter(
+                x=periodos_dias, y=mag_op,
+                mode='lines', name='Amplitud Espectral |X(f)|', line=dict(color='#7c3aed', width=2),
+                fill='tozeroy', fillcolor='rgba(237, 233, 254, 0.5)',
+                hovertemplate="Periodo: %{x:.1f} días<br>Amplitud: $%{y:,.0f} MXN<extra></extra>"
+            ), row=1, col=2)
+
+            # Picos cíclicos destacados
             for ciclo_d, etiqueta_c, col_c in [
-                (7.0, 'Ciclo Semanal (~7d)\nSupervisión y Flota', '#ea580c'),
-                (15.2, 'Pico Quincenal (~15d)\nMantenimiento y Pagos', '#e11d48'),
-                (30.4, 'Ciclo Mensual (~30d)\nCorte de Rentas', '#059669'),
+                (7.0, 'Semanal (~7d)', '#ea580c'),
+                (15.2, 'Quincenal (~15d)', '#e11d48'),
+                (30.4, 'Mensual (~30d)', '#059669'),
             ]:
                 idx_cercano = int(np.argmin(np.abs(periodos_dias - ciclo_d)))
                 p_real = float(periodos_dias[idx_cercano])
                 m_real = float(mag_op[idx_cercano])
-                ax_spec.axvline(p_real, color=col_c, linestyle='--', alpha=0.8, lw=1.3)
-                ax_spec.scatter([p_real], [m_real], color=col_c, s=50, zorder=5)
-                ax_spec.annotate(
-                    f"{etiqueta_c}\n(T={p_real:.1f}d)",
-                    (p_real, m_real),
-                    textcoords="offset points",
-                    xytext=(6, -10 if ciclo_d > 25 else 6),
-                    fontsize=7.5,
-                    fontweight='bold',
-                    color=col_c,
-                )
+                fig_fft.add_trace(go.Scatter(
+                    x=[p_real], y=[m_real], mode='markers+text',
+                    marker=dict(color=col_c, size=10),
+                    text=[etiqueta_c], textposition="top center",
+                    name=etiqueta_c,
+                    hovertemplate=f"<b>{etiqueta_c}</b><br>Periodo: {p_real:.1f} días<br>Amplitud: ${m_real:,.0f} MXN<extra></extra>"
+                ), row=1, col=2)
 
-            sns.despine(ax=ax_spec)
-            ax_spec.set_title("Dominio de la Frecuencia (FFT Directa): Periodograma T = 1/f", fontsize=9.5, fontweight='bold')
-            ax_spec.set_xlabel("Periodo T = 1 / frecuencia (Días)", fontsize=8.8)
-            ax_spec.set_ylabel("Magnitud Espectral (MXN)", fontsize=8.8)
-            ax_spec.set_xlim(4, 42)
-            plt.tight_layout()
+            fig_fft.update_layout(
+                height=380,
+                plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", margin=dict(l=30, r=30, t=35, b=30),
+                legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5)
+            )
+            fig_fft.update_xaxes(title_text="Fecha", gridcolor="#f1f5f9", row=1, col=1)
+            fig_fft.update_yaxes(title_text="Flujo Neto Diario (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9", row=1, col=1)
+            fig_fft.update_xaxes(title_text="Periodo T = 1 / f (Días)", range=[4, 42], gridcolor="#f1f5f9", row=1, col=2)
+            fig_fft.update_yaxes(title_text="Magnitud Espectral (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9", row=1, col=2)
             render_fig_inline(fig_fft)
             render_insight(
                 "<b>Sustento Metodológico de la FFT:</b> La Transformada Rápida de Fourier (`np.fft.rfft`) se calcula directamente sobre los "
@@ -2161,44 +2199,27 @@ def render_rentmetrics_app():
             valores_dona = val_por_cat.values.tolist()
             colores_dona = [PALETA_CATEGORIAS.get(c, '#64748b') for c in etiquetas_dona]
 
-            fig_dona, ax_dona = plt.subplots(figsize=(8.5, 4.4))
-            wedges, _ = ax_dona.pie(
-                valores_dona,
-                labels=None,
-                startangle=140,
-                colors=colores_dona,
-                wedgeprops=dict(width=0.40, edgecolor='white', linewidth=2.5),
+            fig_dona = go.Figure(data=[go.Pie(
+                labels=etiquetas_dona,
+                values=valores_dona,
+                hole=0.55,
+                marker=dict(colors=colores_dona, line=dict(color="#ffffff", width=2.5)),
+                textinfo="percent+label",
+                hovertemplate="<b>%{label}</b><br>Valor: $%{value:,.0f} MXN<br>Participación: %{percent}<extra></extra>"
+            )])
+            fig_dona.update_layout(
+                title=dict(text="<b>Distribución Patrimonial por Categoría de Activo</b>", font=dict(size=12, color="#0f172a")),
+                height=380,
+                margin=dict(l=20, r=20, t=35, b=35),
+                paper_bgcolor="#ffffff",
+                legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5),
+                annotations=[
+                    dict(
+                        text=f"<b>Patrimonio Total</b><br><span style='font-size:16px;'>${patrimonio_total_sel/1e6:.2f}M</span><br><span style='font-size:11px; color:#64748b;'>MXN</span>",
+                        x=0.5, y=0.5, font=dict(size=11, color="#0f172a"), showarrow=False
+                    )
+                ]
             )
-
-            ax_dona.text(0, 0.10, 'Patrimonio Total', ha='center', va='center', fontsize=9.2, color='#64748b', fontweight='600')
-            ax_dona.text(
-                0,
-                -0.08,
-                f"${patrimonio_total_sel/1e6:.2f}M\nMXN",
-                ha='center',
-                va='center',
-                fontsize=15.0,
-                fontweight='bold',
-                color='#0f172a',
-            )
-
-            legend_labels = [
-                f"{cat}: ${val:,.0f} ({val/patrimonio_total_sel*100:.1f}%)"
-                for cat, val in zip(etiquetas_dona, valores_dona)
-            ]
-            ax_dona.legend(
-                wedges,
-                legend_labels,
-                title='Categoría de Inmuebles',
-                loc='center left',
-                bbox_to_anchor=(0.95, 0.5),
-                frameon=True,
-                facecolor='#ffffff',
-                edgecolor='#e2e8f0',
-                fontsize=8.5,
-            )
-            ax_dona.axis('equal')
-            plt.tight_layout()
             render_fig_inline(fig_dona)
 
 
@@ -2646,18 +2667,28 @@ def render_rentmetrics_app():
         st.markdown("#### Distribución Visual de Flujo Acumulado por Inmueble")
         df_prop_tot = df_filtered.groupby(['propiedad', 'categoria'])[['ingreso_renta', 'gasto_operativo', 'utilidad_neta']].sum().reset_index().sort_values('ingreso_renta', ascending=True)
 
-        fig_db, ax_db = plt.subplots(figsize=(9.5, 4.2))
-        y_db = np.arange(len(df_prop_tot))
-        ax_db.barh(y_db - 0.15, df_prop_tot['ingreso_renta'], height=0.3, label='Ingreso Total Cobrado', color='#2563eb', alpha=0.9)
-        ax_db.barh(y_db + 0.15, df_prop_tot['utilidad_neta'], height=0.3, label='Utilidad Neta Generada', color='#059669', alpha=0.9)
-        ax_db.set_yticks(y_db)
-        ax_db.set_yticklabels(df_prop_tot['propiedad'], fontsize=8.5, fontweight='bold')
-        ax_db.xaxis.set_major_formatter('${x:,.0f}')
-        ax_db.set_xlabel("Monto Acumulado (MXN)", fontsize=8.8)
-        ax_db.set_title("Resumen de Flujo Consolidado por Inmueble", fontsize=9.5, fontweight='bold')
-        sns.despine(ax=ax_db, left=True)
-        ax_db.legend(loc='lower right', frameon=True, facecolor='#ffffff', edgecolor='#e2e8f0', fontsize=8.2)
-        plt.tight_layout()
+        fig_db = go.Figure()
+        fig_db.add_trace(go.Bar(
+            y=df_prop_tot['propiedad'], x=df_prop_tot['ingreso_renta'],
+            name='Ingreso Total Cobrado', orientation='h', marker_color='#2563eb',
+            text=[f"${v:,.0f}" for v in df_prop_tot['ingreso_renta']], textposition='outside',
+            hovertemplate="<b>%{y}</b><br>Ingreso Total: $%{x:,.0f} MXN<extra></extra>"
+        ))
+        fig_db.add_trace(go.Bar(
+            y=df_prop_tot['propiedad'], x=df_prop_tot['utilidad_neta'],
+            name='Utilidad Neta Generada', orientation='h', marker_color='#059669',
+            text=[f"${v:,.0f}" for v in df_prop_tot['utilidad_neta']], textposition='outside',
+            hovertemplate="<b>%{y}</b><br>Utilidad Neta: $%{x:,.0f} MXN<extra></extra>"
+        ))
+        fig_db.update_layout(
+            title=dict(text="<b>Resumen de Flujo Consolidado por Inmueble</b>", font=dict(size=12, color="#0f172a")),
+            barmode='group', height=420,
+            margin=dict(l=30, r=80, t=35, b=30),
+            xaxis=dict(title="Monto Acumulado (MXN)", tickprefix="$", tickformat=",.0f", gridcolor="#f1f5f9"),
+            yaxis=dict(gridcolor="#f1f5f9"),
+            plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+            legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5)
+        )
         render_fig_inline(fig_db)
 
         st.markdown("#### Registros Tabulares Filtrados")
