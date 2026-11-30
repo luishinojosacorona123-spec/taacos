@@ -392,10 +392,11 @@ def render_valora_colima():
                 )
             with col_e2:
                 st.markdown("**Selecciona las amenidades con las que cuenta el inmueble:**")
+                default_amens = [a for a in ["Cocina integral", "Cisterna", "Portón eléctrico"] if a in AMENIDADES_CATALOGO]
                 amen_seleccionadas = st.multiselect(
                     "Amenidades y Equipamiento",
                     options=AMENIDADES_CATALOGO,
-                    default=["Cocina integral", "Cisterna", "Protecciones / Portón eléctrico"] if "Cocina integral" in AMENIDADES_CATALOGO else []
+                    default=default_amens
                 )
 
             st.markdown("<hr style='margin:16px 0;'/>", unsafe_allow_html=True)
