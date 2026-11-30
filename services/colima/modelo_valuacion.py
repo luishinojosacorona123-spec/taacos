@@ -286,12 +286,16 @@ def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
     if not factores_neg:
         factores_neg.append("No se identificaron factores negativos severos en el inventario capturado")
         
-    # Testigos comparables de la base de datos real
+    # Testigos comparables de la base de datos real (por defecto 12 testigos)
+    num_comps = int(datos.get("num_comparables", 12))
     comparables = buscar_comparables_reales(
         municipio=mun,
         colonia=datos.get("colonia", ""),
         m2_c=m2_c,
-        precio_ref=precio_estimado
+        precio_ref=precio_estimado,
+        recamaras=float(fila["recamaras"]),
+        banos=float(fila["banos"]),
+        k=num_comps
     )
     
     # Confianza
@@ -317,36 +321,57 @@ def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def buscar_comparables_reales(municipio: str, colonia: str, m2_c: float, precio_ref: float, k: int = 4) -> List[Dict[str, Any]]:
-    """Encuentra las propiedades más afines en la base de datos real de Colima."""
+def buscar_comparables_reales(
+    municipio: str,
+    colonia: str,
+    m2_c: float,
+    precio_ref: float,
+    recamaras: float = 3.0,
+    banos: float = 2.0,
+    k: int = 12
+) -> List[Dict[str, Any]]:
+    """Encuentra las propiedades más afines en la base de datos real de Colima priorizando cercanía y tipología."""
     if not os.path.exists(CLEAN_DATA_PATH):
         return []
     df = pd.read_csv(CLEAN_DATA_PATH)
     
     # Filtrar por municipio si es posible
-    df_mun = df[df['municipio'] == municipio]
+    df_mun = df[df['municipio'] == municipio].copy()
     if len(df_mun) < k:
-        df_mun = df
+        df_mun = df.copy()
         
-    # Calcular distancia euclidiana normalizada en m2_const y precio
     m2_series = df_mun['m2_construccion'].values
     p_series = df_mun['precio_mxn'].values
+    rec_series = df_mun['recamaras'].values
+    ban_series = df_mun['banos'].values
+    col_series = df_mun['colonia'].astype(str).values
     
+    # Distancias normalizadas
     dist_m2 = np.abs(m2_series - m2_c) / (m2_c + 1.0)
     dist_p = np.abs(p_series - precio_ref) / (precio_ref + 1.0)
-    dist_total = (dist_m2 * 0.6) + (dist_p * 0.4)
+    dist_rec = np.abs(rec_series - recamaras) / max(1.0, recamaras)
+    dist_ban = np.abs(ban_series - banos) / max(1.0, banos)
     
-    idx_top = np.argsort(dist_total)[:k]
+    # Bonificación para propiedades de la MISMA colonia
+    col_target = colonia.strip().lower()
+    bonus_colonia = np.where(np.array([c.strip().lower() == col_target for c in col_series]), 0.0, 0.20)
+    
+    # Distancia multidimensional ponderada
+    dist_total = (dist_m2 * 0.35) + (dist_p * 0.35) + (dist_rec * 0.10) + (dist_ban * 0.05) + bonus_colonia
+    
+    idx_top = np.argsort(dist_total)[:max(k, 1)]
     testigos = []
     
     for idx in idx_top:
         row = df_mun.iloc[idx]
-        diff_pct = ((row['precio_mxn'] - precio_ref) / precio_ref) * 100.0
+        diff_pct = ((row['precio_mxn'] - precio_ref) / max(1.0, precio_ref)) * 100.0
+        p_m2_c_val = float(row.get('precio_m2_construccion', round(row['precio_mxn'] / max(1.0, row['m2_construccion']), 2)))
         testigos.append({
             "id": row['id_propiedad'],
             "municipio": row['municipio'],
             "colonia": row['colonia'],
             "precio_mxn": int(row['precio_mxn']),
+            "precio_m2": p_m2_c_val,
             "m2_construccion": float(row['m2_construccion']),
             "m2_terreno": float(row['m2_terreno']),
             "recamaras": int(row['recamaras']),

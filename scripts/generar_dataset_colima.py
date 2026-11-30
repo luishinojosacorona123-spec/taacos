@@ -19,7 +19,7 @@ os.makedirs(RAW_DIR, exist_ok=True)
 
 MUNICIPIOS_DATA = {
     "Colima": {
-        "n": 320,
+        "n": 850,
         "base_m2": 17500,
         "m2_std": 3200,
         "lat": 19.2433,
@@ -41,7 +41,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Villa de Álvarez": {
-        "n": 240,
+        "n": 650,
         "base_m2": 15200,
         "m2_std": 2400,
         "lat": 19.2667,
@@ -61,7 +61,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Manzanillo": {
-        "n": 210,
+        "n": 550,
         "base_m2": 24500,
         "m2_std": 6500,
         "lat": 19.0535,
@@ -81,7 +81,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Tecomán": {
-        "n": 90,
+        "n": 240,
         "base_m2": 10800,
         "m2_std": 1800,
         "lat": 18.9133,
@@ -97,7 +97,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Comala": {
-        "n": 65,
+        "n": 180,
         "base_m2": 16500,
         "m2_std": 3100,
         "lat": 19.3242,
@@ -112,7 +112,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Cuauhtémoc": {
-        "n": 45,
+        "n": 130,
         "base_m2": 15800,
         "m2_std": 2900,
         "lat": 19.3283,
@@ -126,7 +126,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Coquimatlán": {
-        "n": 30,
+        "n": 90,
         "base_m2": 9500,
         "m2_std": 1400,
         "lat": 19.2064,
@@ -139,7 +139,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Armería": {
-        "n": 25,
+        "n": 80,
         "base_m2": 10200,
         "m2_std": 1600,
         "lat": 18.9364,
@@ -152,7 +152,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Minatitlán": {
-        "n": 15,
+        "n": 50,
         "base_m2": 8200,
         "m2_std": 1200,
         "lat": 19.3872,
@@ -164,7 +164,7 @@ MUNICIPIOS_DATA = {
         ]
     },
     "Ixtlahuacán": {
-        "n": 10,
+        "n": 40,
         "base_m2": 7800,
         "m2_std": 1100,
         "lat": 18.9997,

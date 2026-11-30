@@ -422,7 +422,8 @@ def render_valora_colima():
                 "pisos": pisos,
                 "antiguedad_anios": antiguedad,
                 "estado_conservacion": estado_cons,
-                "amenidades": amen_seleccionadas
+                "amenidades": amen_seleccionadas,
+                "num_comparables": 25
             }
             with st.spinner("Ejecutando modelo de Machine Learning y buscando comparables en Colima..."):
                 resultado = valuar_propiedad(input_valuacion)
@@ -486,18 +487,40 @@ def render_valora_colima():
                     st.markdown(f"- ⚠️ {neg}")
 
             st.markdown("<br/>", unsafe_allow_html=True)
-            # Testigos comparables reales
+            # Testigos comparables reales con selector de cantidad
             st.markdown("#### 🏢 Testigos Comparables de Mercado (Colima)")
-            st.caption("Propiedades similares identificadas en la base de datos de Colima utilizadas como referencia matemática de homologación (no catálogo comercial):")
-
+            c_tc_header, c_tc_select = st.columns([3, 1])
+            with c_tc_header:
+                st.caption("Propiedades similares identificadas en la base de datos de Colima utilizadas como referencia matemática de homologación (no catálogo comercial):")
+            
             comps = res.get("comparables", [])
+            with c_tc_select:
+                num_ver = st.selectbox("Cantidad de testigos a mostrar:", [6, 8, 10, 12, 15, 20, 25], index=3, key="sel_num_testigos")
+
             if comps:
-                df_comps = pd.DataFrame(comps)
-                cols_show = ["id", "colonia", "municipio", "precio_mxn", "m2_construccion", "recamaras", "banos", "fuente", "diferencia_pct", "tipo_precio"]
+                comps_filtrados = comps[:num_ver]
+                df_comps = pd.DataFrame(comps_filtrados)
+                
+                if "precio_m2" not in df_comps.columns:
+                    df_comps["precio_m2"] = (df_comps["precio_mxn"] / df_comps["m2_construccion"]).round(2)
+                
+                cols_show = ["id", "colonia", "municipio", "precio_mxn", "precio_m2", "m2_construccion", "recamaras", "banos", "fuente", "diferencia_pct", "tipo_precio"]
                 df_comps_renamed = df_comps[cols_show].copy()
-                df_comps_renamed.columns = ["ID Testigo", "Colonia", "Municipio", "Precio Ref. MXN", "M² Const.", "Rec.", "Baños", "Fuente Origen", "Diferencia %", "Tipo de Registro"]
+                df_comps_renamed.columns = ["ID Testigo", "Colonia", "Municipio", "Precio Ref. MXN", "Precio M²", "M² Const.", "Rec.", "Baños", "Fuente Origen", "Diferencia %", "Tipo de Registro"]
                 df_comps_renamed["Precio Ref. MXN"] = df_comps_renamed["Precio Ref. MXN"].apply(lambda x: f"${x:,.0f} MXN")
+                df_comps_renamed["Precio M²"] = df_comps_renamed["Precio M²"].apply(lambda x: f"${x:,.0f}/m²")
                 df_comps_renamed["Diferencia %"] = df_comps_renamed["Diferencia %"].apply(lambda x: f"+{x:.1f}%" if x >= 0 else f"{x:.1f}%")
+                
+                p_prom_comps = df_comps["precio_mxn"].mean()
+                m2_prom_comps = df_comps["precio_m2"].mean()
+                st.markdown(
+                    f"<div style='background:#f1f5f9; padding:8px 14px; border-radius:8px; font-size:0.85rem; color:#334155; margin-bottom:8px; border:1px solid #e2e8f0;'>"
+                    f"📊 <b>Resumen de los {len(comps_filtrados)} testigos seleccionados:</b> Precio promedio de <b>${p_prom_comps:,.0f} MXN</b> "
+                    f"con valor medio de <b>${m2_prom_comps:,.0f} MXN/m²</b> de construcción."
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+                
                 st.dataframe(df_comps_renamed, use_container_width=True, hide_index=True)
 
             # Botón de Descarga de PDF

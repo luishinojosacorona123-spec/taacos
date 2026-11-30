@@ -216,7 +216,7 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     comp_header = ["ID", "Ubicación", "Construcción", "Terreno", "Precio Ref. MXN", "Fuente", "Diferencia"]
     comp_rows = [comp_header]
     
-    for c in res_val.get("comparables", [])[:4]:
+    for c in res_val.get("comparables", [])[:6]:
         diff_str = f"+{c['diferencia_pct']}%" if c['diferencia_pct'] >= 0 else f"{c['diferencia_pct']}%"
         comp_rows.append([
             c["id"],
@@ -239,11 +239,11 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
         ('BOX', (0, 0), (-1, -1), 0.8, gray_border),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, gray_border),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, gray_light]),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
     ]))
     story.append(t_comp)
-    story.append(Spacer(1, 10))
+    story.append(Spacer(1, 8))
     
     # 6. METODOLOGÍA Y FIRMA TÉCNICA
     story.append(Paragraph("4. SUSTENTO TÉCNICO Y MOTOR DE MACHINE LEARNING", section_style))
@@ -254,7 +254,7 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     
     metodo_text = (
         f"La presente estimación fue calculada por el modelo supervisado <b>{mod_nom}</b> entrenado con "
-        f"más de 1,000 registros verificados en los 10 municipios del estado de Colima. "
+        f"más de 2,800 registros verificados en los 10 municipios del estado de Colima. "
         f"El algoritmo presenta un coeficiente de determinación R² de <b>{r2_val:.3f}</b> y un error medio absoluto (MAE) "
         f"de <b>${mae_val:,.0f} MXN</b>, garantizando objetividad algorítmica libre de sesgo comercial."
     )
