@@ -516,6 +516,70 @@ def render_valora_colima():
             </div>
             """, unsafe_allow_html=True)
 
+            # ==============================================================================
+            # BLOQUE: INTEGRACIÓN DE VALORES CATASTRALES OFICIALES (ICEC 2026)
+            # ==============================================================================
+            st.markdown("#### 🏛️ Análisis Catastral Oficial y Brecha de Mercado")
+            st.caption("Comparativa del valor comercial estimado contra las Tablas Oficiales de Valores Unitarios de Suelo y Construcción del Instituto Catastral del Estado de Colima (ICEC):")
+
+            c_cat1, c_cat2, c_cat3 = st.columns(3)
+            with c_cat1:
+                st.markdown(f"""
+                <div class="kavak-kpi-box" style="border-top: 4px solid #0284c7;">
+                    <div class="kavak-kpi-lbl">Avalúo Catastral Oficial (2026)</div>
+                    <div class="kavak-kpi-val" style="color:#0284c7; font-size:1.45rem;">${res.get('valor_catastral_total', 0):,.0f}</div>
+                    <div style="font-size:0.75rem; color:#64748b;">Base gravable municipal estimada</div>
+                </div>
+                """, unsafe_allow_html=True)
+            with c_cat2:
+                dif_cat = res.get('diferencia_comercial_catastral_pct', 0)
+                dif_sign = "+" if dif_cat >= 0 else ""
+                st.markdown(f"""
+                <div class="kavak-kpi-box" style="border-top: 4px solid #10b981;">
+                    <div class="kavak-kpi-lbl">Brecha Comercial vs Catastral</div>
+                    <div class="kavak-kpi-val" style="color:#10b981; font-size:1.45rem;">{dif_sign}{dif_cat:.1f}%</div>
+                    <div style="font-size:0.75rem; color:#64748b;">Plusvalía comercial sobre avalúo fiscal</div>
+                </div>
+                """, unsafe_allow_html=True)
+            with c_cat3:
+                st.markdown(f"""
+                <div class="kavak-kpi-box" style="border-top: 4px solid #6366f1;">
+                    <div class="kavak-kpi-lbl">Sector Catastral Oficial</div>
+                    <div style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:6px 0;">{res.get('clave_sector_catastral', 'COL-SEC')}</div>
+                    <div style="font-size:0.75rem; color:#64748b;">{res.get('sector_catastral', 'Sector Municipal')[:32]}</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            # Tabla comparativa de valores unitarios comercial vs catastral
+            df_comp_cat = pd.DataFrame([
+                {
+                    "Concepto": "Suelo / Terreno (m²)",
+                    "Precio Comercial (Mediana)": f"${res.get('precio_suelo_m2_mediana', 0):,.0f}/m²",
+                    "Precio Comercial (Promedio)": f"${res.get('precio_suelo_m2_promedio', 0):,.0f}/m²",
+                    "Valor Catastral Oficial (2026)": f"${res.get('valor_catastral_suelo_m2', 0):,.0f}/m²",
+                    "Diferencia % (Brecha)": f"+{res.get('diferencia_pct_suelo_catastral', 0):.1f}%" if res.get('diferencia_pct_suelo_catastral', 0) >= 0 else f"{res.get('diferencia_pct_suelo_catastral', 0):.1f}%",
+                    "Impacto en Avalúo": f"${res.get('valor_terreno', 0):,.0f} MXN vs ${res.get('valor_catastral_terreno', 0):,.0f} MXN"
+                },
+                {
+                    "Concepto": "Construcción Techada (m²)",
+                    "Precio Comercial (Mediana)": f"${res.get('precio_const_m2_mediana', 0):,.0f}/m²",
+                    "Precio Comercial (Promedio)": f"${res.get('precio_const_m2_promedio', 0):,.0f}/m²",
+                    "Valor Catastral Oficial (2026)": f"${res.get('valor_catastral_const_m2', 0):,.0f}/m²",
+                    "Diferencia % (Brecha)": f"+{res.get('diferencia_pct_const_catastral', 0):.1f}%" if res.get('diferencia_pct_const_catastral', 0) >= 0 else f"{res.get('diferencia_pct_const_catastral', 0):.1f}%",
+                    "Impacto en Avalúo": f"${res.get('valor_construccion', 0):,.0f} MXN vs ${res.get('valor_catastral_construccion', 0):,.0f} MXN"
+                }
+            ])
+            st.dataframe(df_comp_cat, use_container_width=True, hide_index=True)
+            
+            st.markdown(
+                f"<div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; font-size:0.8rem; color:#475569; margin-bottom:14px;'>"
+                f"📜 <b>Sustento Oficial:</b> {res.get('fuente_oficial_catastral')} · <b>Emisor:</b> {res.get('instituto_emisor_catastral')} "
+                f"(Decreto publicado el {res.get('fecha_decreto_catastral')}, Vigencia {res.get('anio_vigencia_catastral')}). "
+                f"<br/>📌 <b>Análisis de la Brecha:</b> {res.get('interpretacion_brecha')}"
+                f"</div>",
+                unsafe_allow_html=True
+            )
+
             st.markdown("<br/>", unsafe_allow_html=True)
             # Factores cualitativos que suman y restan valor
             col_f1, col_f2 = st.columns(2)

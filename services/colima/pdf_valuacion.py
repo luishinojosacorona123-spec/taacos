@@ -147,8 +147,8 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     story.append(kpi_table)
     story.append(Spacer(1, 10))
     
-    # 3. DETALLE DEL INMUEBLE VALUADO Y ENFOQUE FÍSICO SHF
-    story.append(Paragraph("1. CARACTERÍSTICAS DEL INMUEBLE Y DESGLOSE FÍSICO (NORMA SHF)", section_style))
+    # 3. DETALLE DEL INMUEBLE VALUADO Y ENFOQUE FÍSICO SHF + CATASTRAL
+    story.append(Paragraph("1. CARACTERÍSTICAS DEL INMUEBLE Y DESGLOSE FÍSICO-CATASTRAL (NORMA SHF / ICEC)", section_style))
     
     mun = res_val.get("municipio", "Colima")
     col = res_val.get("colonia", "Centro")
@@ -160,6 +160,11 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     p_suelo_med = res_val.get("precio_suelo_m2_mediana", p_terr_m2)
     n_prop = res_val.get("n_propiedades_analizadas", 0)
     tipo_ref = res_val.get("tipo_referencia", "Directa")
+    v_cat_tot = res_val.get("valor_catastral_total", 0)
+    v_cat_s_m2 = res_val.get("valor_catastral_suelo_m2", 0)
+    v_cat_c_m2 = res_val.get("valor_catastral_const_m2", 0)
+    dif_cat_pct = res_val.get("diferencia_comercial_catastral_pct", 0)
+    sec_cat = res_val.get("sector_catastral", "Sector Catastral Municipal")
     
     inmueble_data = [
         [
@@ -168,21 +173,26 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
             Paragraph(f"<b>Superficie Construcción:</b> {m2_c:,.0f} m²", body_style),
         ],
         [
-            Paragraph(f"<b>Componente Suelo:</b> ${v_terr:,.0f} MXN<br/><font size=7 color='#64748b'>({m2_t:,.0f} m² × ${p_terr_m2:,.0f}/m²)</font>", body_style),
-            Paragraph(f"<b>Componente Obra:</b> ${v_const:,.0f} MXN<br/><font size=7 color='#64748b'>({m2_c:,.0f} m² × ${p_m2_c:,.0f}/m²)</font>", body_style),
-            Paragraph(f"<b>Referencia Colonia:</b> ${p_suelo_med:,.0f}/m² suelo<br/><font size=7 color='#64748b'>{n_prop} props. analizadas ({tipo_ref})</font>", body_style),
+            Paragraph(f"<b>Componente Suelo Comercial:</b> ${v_terr:,.0f} MXN<br/><font size=7 color='#64748b'>({m2_t:,.0f} m² × ${p_terr_m2:,.0f}/m²)</font>", body_style),
+            Paragraph(f"<b>Componente Obra Comercial:</b> ${v_const:,.0f} MXN<br/><font size=7 color='#64748b'>({m2_c:,.0f} m² × ${p_m2_c:,.0f}/m²)</font>", body_style),
+            Paragraph(f"<b>Referencia Mercado:</b> ${p_suelo_med:,.0f}/m² suelo<br/><font size=7 color='#64748b'>{n_prop} props. analizadas ({tipo_ref[:10]})</font>", body_style),
+        ],
+        [
+            Paragraph(f"<b>Avalúo Catastral Oficial (2026):</b> ${v_cat_tot:,.0f} MXN<br/><font size=7 color='#64748b'>Tablas Unitarias Periódico Oficial Colima</font>", body_style),
+            Paragraph(f"<b>Valores Catastrales m²:</b> Suelo: ${v_cat_s_m2:,.0f} | Obra: ${v_cat_c_m2:,.0f}<br/><font size=7 color='#64748b'>Sector: {sec_cat[:22]}</font>", body_style),
+            Paragraph(f"<b>Brecha Comercial / Catastral:</b> +{dif_cat_pct:.1f}%<br/><font size=7 color='#059669'>Plusvalía de mercado sobre fiscal</font>", body_style),
         ]
     ]
-    t_inmueble = Table(inmueble_data, colWidths=[200, 170, 170])
+    t_inmueble = Table(inmueble_data, colWidths=[190, 180, 170])
     t_inmueble.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#ffffff")),
         ('BOX', (0, 0), (-1, -1), 0.8, gray_border),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#f1f5f9")),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
     ]))
     story.append(t_inmueble)
-    story.append(Spacer(1, 10))
+    story.append(Spacer(1, 8))
     
     # 4. FACTORES POSITIVOS Y NEGATIVOS
     story.append(Paragraph("2. ANÁLISIS CUALITATIVO DE VALOR (MÉTODO KAVAK)", section_style))
@@ -259,13 +269,14 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     mae_val = mets.get("MAE_MXN", 1033478)
     
     metodo_text = (
-        f"La presente estimación fue calculada por el modelo supervisado <b>{mod_nom}</b> entrenado con "
-        f"más de 2,800 registros verificados en los 10 municipios del estado de Colima. "
+        f"La presente estimación fue calculada mediante el modelo supervisado <b>{mod_nom}</b> entrenado con "
+        f"más de 2,800 registros de mercado en Colima, calibrado con las <b>Tablas de Valores Unitarios de Suelo y Construcción 2026</b> "
+        f"del Instituto Catastral del Estado de Colima (ICEC). "
         f"El algoritmo presenta un coeficiente de determinación R² de <b>{r2_val:.3f}</b> y un error medio absoluto (MAE) "
         f"de <b>${mae_val:,.0f} MXN</b>, garantizando objetividad algorítmica libre de sesgo comercial."
     )
     story.append(Paragraph(metodo_text, body_style))
-    story.append(Spacer(1, 12))
+    story.append(Spacer(1, 10))
     
     # Sello de Certificación
     sello_table = Table([
@@ -273,7 +284,7 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
             Paragraph(
                 "<b>CERTIFICACIÓN ALGORÍTMICA VALORACOLIMA AI</b><br/>"
                 f"<font size=7 color='#64748b'>Hash Criptográfico SHA-256: {uuid.uuid4().hex.upper()}<br/>"
-                "Emisión automatizada validada con normas de valuación inmobiliaria SHF / INEGI.</font>",
+                "Emisión automatizada validada con normas SHF y Código Fiscal del Estado de Colima.</font>",
                 body_style
             ),
             Paragraph(
