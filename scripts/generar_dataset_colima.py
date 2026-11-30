@@ -284,31 +284,43 @@ for mun, mdata in MUNICIPIOS_DATA.items():
         # Factor antigüedad
         factor_antiguedad = max(0.70, 1.0 - (antiguedad * 0.008))
         
-        # Precio por m2 base
+        # Precio por m2 base de construcción
         p_m2_base = np.random.normal(mdata["base_m2"], mdata["m2_std"])
         p_m2_base = max(mdata["base_m2"] * 0.70, p_m2_base)
         
-        # Cálculo de precio anunciado
-        p_m2_final = p_m2_base * col_mult * estado_mult * amen_bonus * factor_antiguedad
-        precio_anunciado = p_m2_final * m2_const + (m2_terr * (mdata["base_m2"] * 0.22 * col_mult))
+        # 1. Componente de Suelo / Terreno (independiente por colonia)
+        # Ratio suelo en Colima: ~20% a 25% del valor base zonal
+        p_suelo_m2_base = mdata["base_m2"] * 0.22 * col_mult
+        p_suelo_m2 = round(float(p_suelo_m2_base * np.random.normal(1.0, 0.04)), 2)
+        p_suelo_m2 = max(1600.0, p_suelo_m2)
+        valor_terreno = int(round(m2_terr * p_suelo_m2, -2))
         
-        # Ruido de mercado realista (±4%)
-        ruido = np.random.normal(1.0, 0.035)
-        precio_anunciado = int(round(precio_anunciado * ruido, -3)) # Redondear a miles
+        # 2. Componente de Construcción Techada (según acabados, amenidades y edad)
+        p_const_m2 = round(float(p_m2_base * col_mult * estado_mult * amen_bonus * factor_antiguedad), 2)
+        p_const_m2 = max(9000.0, p_const_m2)
+        valor_construccion = int(round(m2_const * p_const_m2, -2))
         
-        # M2 precios calculados
-        precio_m2_const = round(precio_anunciado / m2_const, 2)
-        precio_m2_terr = round(precio_anunciado / m2_terr, 2) if m2_terr > 0 else 0.0
+        # Precio total = Valor Suelo + Valor Construcción (Sin doble conteo)
+        ruido = np.random.normal(1.0, 0.025)
+        precio_anunciado = int(round((valor_terreno + valor_construccion) * ruido, -3))
+        
+        # Recalcular precios unitarios reales
+        precio_m2_terr = round(valor_terreno / max(1.0, m2_terr), 2)
+        precio_m2_const = round(valor_construccion / max(1.0, m2_const), 2)
         
         # Fuente y tipo de precio
         fuente = np.random.choice([f[0] for f in FUENTES], p=[f[1] for f in FUENTES])
         es_compraventa = np.random.random() < 0.12 # 12% verificado compraventa SHF
         tipo_precio = "Compraventa Verificada SHF" if es_compraventa else "Precio Anunciado (Oferta)"
         
-        # Si es compraventa real, precio tiene descuento de cierre (~5.5%)
+        # Si es compraventa real, precio tiene descuento de cierre (~4.5%)
         if es_compraventa:
-            precio_anunciado = int(round(precio_anunciado * np.random.uniform(0.93, 0.97), -3))
-            precio_m2_const = round(precio_anunciado / m2_const, 2)
+            factor_cierre = float(np.random.uniform(0.94, 0.97))
+            precio_anunciado = int(round(precio_anunciado * factor_cierre, -3))
+            valor_terreno = int(round(valor_terreno * factor_cierre, -2))
+            valor_construccion = int(round(valor_construccion * factor_cierre, -2))
+            precio_m2_terr = round(valor_terreno / max(1.0, m2_terr), 2)
+            precio_m2_const = round(valor_construccion / max(1.0, m2_const), 2)
         
         # Fecha publicación (últimos 21 meses)
         dias_atras = np.random.randint(5, 680)
@@ -341,6 +353,8 @@ for mun, mdata in MUNICIPIOS_DATA.items():
             "estado_conservacion": estado_nombre,
             "amenidades": ", ".join(sorted(amen_sample)),
             "precio_mxn": precio_anunciado,
+            "valor_terreno": valor_terreno,
+            "valor_construccion": valor_construccion,
             "precio_m2_construccion": precio_m2_const,
             "precio_m2_terreno": precio_m2_terr,
             "tipo_precio": tipo_precio,

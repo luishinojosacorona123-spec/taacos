@@ -435,7 +435,14 @@ def render_valora_colima():
             st.markdown("<br/>", unsafe_allow_html=True)
             st.markdown("---")
             st.markdown("## 🎯 Resultado Oficial de la Valuación")
-            st.caption(f"Generado el {res.get('fecha_valuacion')} · Algoritmo: **{res.get('modelo_utilizado')}** · Confianza: **{res.get('nivel_confianza')}%**")
+            
+            # Badge de Colonia, Tipo de Referencia y Nivel de Confianza
+            if res.get("es_referencia_secundaria"):
+                st.warning(f"ℹ️ **Referencia Secundaria Homologada:** {res.get('nota_metodologica')}<br/>"
+                           f"📊 Nivel de confianza: <b>{res.get('nivel_confianza')}%</b> · Muestra analizada: <b>{res.get('n_propiedades_analizadas')} propiedades</b>")
+            else:
+                st.success(f"📍 **Referencia Directa por Colonia ({res.get('colonia')}, {res.get('municipio')}):** {res.get('nota_metodologica')}<br/>"
+                           f"📊 Nivel de confianza: <b>{res.get('nivel_confianza')}%</b> · Muestra verificada: <b>{res.get('n_propiedades_analizadas')} propiedades</b>")
 
             # Tarjetas Principales de Resultados
             r1, r2, r3, r4 = st.columns(4)
@@ -448,31 +455,66 @@ def render_valora_colima():
                 </div>
                 """, unsafe_allow_html=True)
             with r2:
+                tol_pct = res.get('margen_tolerancia_pct', 9.5)
                 st.markdown(f"""
                 <div class="kavak-kpi-box" style="border-top: 4px solid #059669;">
-                    <div class="kavak-kpi-lbl">Rango Sugerido (95%)</div>
+                    <div class="kavak-kpi-lbl">Rango Sugerido</div>
                     <div style="font-size:1.15rem; font-weight:700; color:#0f172a; margin:8px 0;">
                         ${res['precio_minimo']:,.0f} - ${res['precio_maximo']:,.0f}
                     </div>
-                    <div style="font-size:0.8rem; color:#059669;">Tolerancia: ±{res['metricas_modelo']['MAPE_PCT']:.1f}%</div>
+                    <div style="font-size:0.8rem; color:#059669;">Tolerancia exacta: ±{tol_pct:.1f}%</div>
                 </div>
                 """, unsafe_allow_html=True)
             with r3:
+                p_suelo_med = res.get('precio_suelo_m2_mediana', res['precio_m2_terreno'])
+                p_suelo_prom = res.get('precio_suelo_m2_promedio', p_suelo_med)
                 st.markdown(f"""
-                <div class="kavak-kpi-box" style="border-top: 4px solid #7c3aed;">
-                    <div class="kavak-kpi-lbl">Precio por M² Construcción</div>
-                    <div class="kavak-kpi-val" style="color:#7c3aed; font-size:1.5rem;">${res['precio_m2_construccion']:,.0f}</div>
-                    <div style="font-size:0.8rem; color:#64748b;">MXN / m² techado</div>
+                <div class="kavak-kpi-box" style="border-top: 4px solid #ea580c;">
+                    <div class="kavak-kpi-lbl">Precio M² Terreno (Colonia)</div>
+                    <div class="kavak-kpi-val" style="color:#ea580c; font-size:1.4rem;">${p_suelo_med:,.0f}</div>
+                    <div style="font-size:0.75rem; color:#64748b;">Mediana (Prom: ${p_suelo_prom:,.0f}/m²)</div>
                 </div>
                 """, unsafe_allow_html=True)
             with r4:
+                p_const_med = res.get('precio_const_m2_mediana', res['precio_m2_construccion'])
                 st.markdown(f"""
-                <div class="kavak-kpi-box" style="border-top: 4px solid #ea580c;">
-                    <div class="kavak-kpi-lbl">Precio por M² Terreno</div>
-                    <div class="kavak-kpi-val" style="color:#ea580c; font-size:1.5rem;">${res['precio_m2_terreno']:,.0f}</div>
-                    <div style="font-size:0.8rem; color:#64748b;">MXN / m² superficie</div>
+                <div class="kavak-kpi-box" style="border-top: 4px solid #7c3aed;">
+                    <div class="kavak-kpi-lbl">Precio M² Construcción</div>
+                    <div class="kavak-kpi-val" style="color:#7c3aed; font-size:1.4rem;">${res['precio_m2_construccion']:,.0f}</div>
+                    <div style="font-size:0.75rem; color:#64748b;">Ajustado (Mediana: ${p_const_med:,.0f}/m²)</div>
                 </div>
                 """, unsafe_allow_html=True)
+
+            st.markdown("<br/>", unsafe_allow_html=True)
+            
+            # Bloque de Desglose Físico (Norma SHF: Suelo vs Construcción - Sin Doble Conteo)
+            pct_terr = (res['valor_terreno'] / max(1.0, res['precio_estimado'])) * 100.0
+            pct_const = 100.0 - pct_terr
+            cols_ref_str = ", ".join(res.get("colonias_utilizadas", [res.get("colonia", "")]))
+            
+            st.markdown(f"""
+            <div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 22px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
+                    <span style="font-weight: 700; color: #1e293b; font-size: 1.05rem;">📐 Desglose de Componentes de Valor (Método Físico SHF)</span>
+                    <span style="font-size: 0.8rem; background: #e0f2fe; color: #0369a1; padding: 3px 10px; border-radius: 20px; font-weight: 600;">Cero Doble Contabilización</span>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 14px;">
+                    <div style="background: #fff7ed; padding: 12px 16px; border-radius: 8px; border-left: 4px solid #ea580c;">
+                        <div style="font-size: 0.8rem; color: #9a3412; font-weight: 600;">🏞️ Componente Terreno ({pct_terr:.1f}% del total)</div>
+                        <div style="font-size: 1.35rem; font-weight: 800; color: #c2410c; margin: 4px 0;">${res['valor_terreno']:,.0f} MXN</div>
+                        <div style="font-size: 0.78rem; color: #7c2d12;">{res['m2_terreno']:.0f} m² de terreno × ${res['precio_m2_terreno']:,.0f}/m²</div>
+                    </div>
+                    <div style="background: #f5f3ff; padding: 12px 16px; border-radius: 8px; border-left: 4px solid #7c3aed;">
+                        <div style="font-size: 0.8rem; color: #5b21b6; font-weight: 600;">🏗️ Componente Construcción ({pct_const:.1f}% del total)</div>
+                        <div style="font-size: 1.35rem; font-weight: 800; color: #6d28d9; margin: 4px 0;">${res['valor_construccion']:,.0f} MXN</div>
+                        <div style="font-size: 0.78rem; color: #4c1d95;">{res['m2_construccion']:.0f} m² construidos × ${res['precio_m2_construccion']:,.0f}/m² (obra + equipamiento)</div>
+                    </div>
+                </div>
+                <div style="font-size: 0.8rem; color: #64748b; background: #f8fafc; padding: 8px 12px; border-radius: 6px;">
+                    ℹ️ <b>Referencia utilizada:</b> {res.get('tipo_referencia')} · <b>Colonias:</b> {cols_ref_str} · <b>Muestra:</b> {res.get('n_propiedades_analizadas')} propiedades analizadas.
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
 
             st.markdown("<br/>", unsafe_allow_html=True)
             # Factores cualitativos que suman y restan valor

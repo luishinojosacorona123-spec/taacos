@@ -46,50 +46,50 @@
     "tipo_Residencia campestre"
   ],
   "metricas": {
-    "MAE_MXN": 851520.94,
-    "RMSE_MXN": 1372577.8,
-    "R2_SCORE": 0.7961,
-    "MAPE_PCT": 19.29
+    "MAE_MXN": 803200.2,
+    "RMSE_MXN": 1163974.82,
+    "R2_SCORE": 0.8539,
+    "MAPE_PCT": 16.73
   },
   "todas_metricas": {
     "Regresi\u00f3n Lineal M\u00faltiple": {
-      "MAE_MXN": 1038154.09,
-      "RMSE_MXN": 1502051.46,
-      "R2_SCORE": 0.7558,
-      "MAPE_PCT": 27.26
+      "MAE_MXN": 1048851.3,
+      "RMSE_MXN": 1488941.85,
+      "R2_SCORE": 0.761,
+      "MAPE_PCT": 24.9
     },
     "Random Forest Regressor": {
-      "MAE_MXN": 892799.12,
-      "RMSE_MXN": 1386483.83,
-      "R2_SCORE": 0.7919,
-      "MAPE_PCT": 20.87
+      "MAE_MXN": 845674.37,
+      "RMSE_MXN": 1213599.56,
+      "R2_SCORE": 0.8412,
+      "MAPE_PCT": 18.46
     },
     "Gradient Boosting Regressor": {
-      "MAE_MXN": 851520.94,
-      "RMSE_MXN": 1372577.8,
-      "R2_SCORE": 0.7961,
-      "MAPE_PCT": 19.29
+      "MAE_MXN": 803200.2,
+      "RMSE_MXN": 1163974.82,
+      "R2_SCORE": 0.8539,
+      "MAPE_PCT": 16.73
     },
     "Extra Trees Regressor": {
-      "MAE_MXN": 885452.2,
-      "RMSE_MXN": 1428775.78,
-      "R2_SCORE": 0.779,
-      "MAPE_PCT": 20.52
+      "MAE_MXN": 834851.89,
+      "RMSE_MXN": 1247277.32,
+      "R2_SCORE": 0.8323,
+      "MAPE_PCT": 17.94
     }
   },
   "importancias": {
-    "m2_construccion": 0.3047,
-    "longitud": 0.2852,
-    "m2_terreno": 0.2181,
-    "mun_Manzanillo": 0.0303,
-    "score_conservacion": 0.025,
-    "amen_aire_acondicionado": 0.0222,
-    "latitud": 0.0215,
-    "ratio_const_terr": 0.0141,
-    "amen_alberca": 0.014,
-    "m2_jardin": 0.0105
+    "longitud": 0.2787,
+    "m2_jardin": 0.2088,
+    "m2_construccion": 0.171,
+    "m2_terreno": 0.1536,
+    "amen_alberca": 0.0262,
+    "mun_Manzanillo": 0.0245,
+    "latitud": 0.023,
+    "mun_Colima": 0.0172,
+    "score_conservacion": 0.0168,
+    "antiguedad_anios": 0.0159
   },
   "n_entrenamiento": 2288,
   "n_prueba": 572,
-  "fecha_entrenamiento": "2026-11-30 07:17:45"
+  "fecha_entrenamiento": "2026-11-30 08:53:25"
 }

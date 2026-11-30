@@ -13,6 +13,16 @@ from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, E
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import joblib
 
+try:
+    from services.colima.estadisticas_colonias import obtener_estadisticas_colonia, generar_estadisticas_colonias
+except ImportError:
+    try:
+        from estadisticas_colonias import obtener_estadisticas_colonia, generar_estadisticas_colonias
+    except ImportError:
+        import sys
+        sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+        from estadisticas_colonias import obtener_estadisticas_colonia, generar_estadisticas_colonias
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLEAN_DATA_PATH = os.path.join(BASE_DIR, 'clean', 'mercado_inmobiliario_colima.csv')
 MODEL_DIR = os.path.join(BASE_DIR, 'models')
@@ -200,22 +210,92 @@ def obtener_modelo_activo() -> Dict[str, Any]:
 
 def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Función de inferencia principal conectada directamente con el modelo de Machine Learning.
-    Calcula valor comercial estimado, rangos mín/máx, desglose m², análisis y comparables.
+    Sistema Híbrido Físico-Estadístico de Valuación Inmobiliaria (Norma SHF):
+    1. Consulta el precio de referencia de terreno (mediana y promedio) de la colonia.
+    2. Calcula Valor Estimado de Terreno = Metros Terreno × Precio Mediano m² de la Colonia.
+    3. Calcula Valor Estimado de Construcción = Metros Construcción × Costo Base Depreciado + Equipamiento.
+    4. Integra el modelo de Machine Learning supervisado (Gradient Boosting) para calibración multivariada.
+    5. Cero doble conteo: Terreno y Construcción se aíslan matemáticamente.
     """
+    mun = datos.get("municipio", "Colima")
+    col = datos.get("colonia", "Centro")
+    
+    # 1. Consulta estadística de colonia (Suelo y Construcción por colonia)
+    stats_col = obtener_estadisticas_colonia(mun, col)
+    p_suelo_mediana = stats_col["precio_suelo_m2_mediana"]
+    p_suelo_promedio = stats_col["precio_suelo_m2_promedio"]
+    p_suelo_min = stats_col["precio_suelo_m2_min"]
+    p_suelo_max = stats_col["precio_suelo_m2_max"]
+    p_const_mediana = stats_col["precio_const_m2_mediana"]
+    p_const_promedio = stats_col["precio_const_m2_promedio"]
+    n_analizadas = stats_col["n_propiedades"]
+    tipo_ref = stats_col["tipo_referencia"]
+    cols_usadas = stats_col["colonias_utilizadas"]
+    es_secundaria = stats_col["es_referencia_secundaria"]
+    nota_metodo = stats_col["nota_metodologica"]
+    
+    m2_t = float(datos.get("m2_terreno", 160.0))
+    m2_c = float(datos.get("m2_construccion", 150.0))
+    tipo_prop = datos.get("tipo_propiedad", "Casa en fraccionamiento")
+    antiguedad = float(datos.get("antiguedad_anios", 5.0))
+    estado_cons = datos.get("estado_conservacion", "Bueno")
+    amenidades = datos.get("amenidades", [])
+    
+    # 2. Fórmula Base del Terreno:
+    # Valor estimado del terreno = Metros cuadrados de terreno × Precio de referencia por m² de la colonia
+    valor_terreno_fisico = int(round(m2_t * p_suelo_mediana, -2))
+    
+    # 3. Fórmula de Construcción (Costo depreciado + equipamiento):
+    factores_conservacion = {
+        "Excelente": 1.12,
+        "Bueno": 1.00,
+        "Regular": 0.88,
+        "Necesita remodelación": 0.76,
+        "Necesita reparaciones importantes": 0.65
+    }
+    f_cons = factores_conservacion.get(estado_cons, 1.00)
+    
+    # Depreciación por edad (Ross-Heidecke simplificada: max 35% de depreciación física)
+    depreciacion_edad = min(0.35, antiguedad * 0.008)
+    f_edad = max(0.65, 1.0 - depreciacion_edad)
+    
+    factores_tipo = {
+        "Casa en fraccionamiento": 1.02,
+        "Casa sola": 1.00,
+        "Departamento": 1.03,
+        "Residencia campestre": 0.98
+    }
+    f_tipo = factores_tipo.get(tipo_prop, 1.00)
+    
+    # Equipamiento adicional cuantificado
+    valor_equipamiento = 0
+    if "Alberca" in amenidades: valor_equipamiento += 175000
+    if "Paneles solares" in amenidades: valor_equipamiento += 55000
+    if "Cocina integral" in amenidades: valor_equipamiento += 40000
+    if "Seguridad privada" in amenidades or "Fraccionamiento privado" in amenidades: valor_equipamiento += 35000
+    if "Aire acondicionado" in amenidades: valor_equipamiento += 25000
+    if "Portón eléctrico" in amenidades: valor_equipamiento += 20000
+    if "Cisterna" in amenidades: valor_equipamiento += 18000
+    if "Roof garden" in amenidades: valor_equipamiento += 35000
+    if "Bodega" in amenidades: valor_equipamiento += 15000
+    
+    costo_const_m2_ajustado = round(p_const_mediana * f_cons * f_edad * f_tipo, 2)
+    valor_obra_civil = int(round(m2_c * costo_const_m2_ajustado, -2))
+    valor_construccion_fisico = valor_obra_civil + valor_equipamiento
+    
+    # Valor físico total sin doble conteo: Terreno + Construcción
+    precio_fisico_total = valor_terreno_fisico + valor_construccion_fisico
+    
+    # 4. Inferencia con Modelo de Machine Learning Supervisado
     paquete = obtener_modelo_activo()
     modelo = paquete["modelo"]
     feature_cols = paquete["feature_cols"]
     metricas = paquete["metricas"]
     
-    # Preparar DataFrame de 1 fila
-    amen_str = ", ".join(datos.get("amenidades", []))
-    mun = datos.get("municipio", "Colima")
     coords = MUNICIPIOS_COORDS.get(mun, (19.2433, -103.7247))
-    
     fila = {
-        "m2_terreno": float(datos.get("m2_terreno", 160.0)),
-        "m2_construccion": float(datos.get("m2_construccion", 150.0)),
+        "m2_terreno": m2_t,
+        "m2_construccion": m2_c,
         "m2_jardin": float(datos.get("m2_jardin", 0.0)),
         "m2_terraza": float(datos.get("m2_terraza", 0.0)),
         "recamaras": float(datos.get("recamaras", 3)),
@@ -223,74 +303,70 @@ def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
         "medios_banos": float(datos.get("medios_banos", 1)),
         "estacionamientos": float(datos.get("estacionamientos", 2)),
         "pisos": float(datos.get("pisos", 2)),
-        "antiguedad_anios": float(datos.get("antiguedad_anios", 5)),
-        "estado_conservacion": datos.get("estado_conservacion", "Bueno"),
-        "tipo_propiedad": datos.get("tipo_propiedad", "Casa en fraccionamiento"),
+        "antiguedad_anios": antiguedad,
+        "estado_conservacion": estado_cons,
+        "tipo_propiedad": tipo_prop,
         "municipio": mun,
-        "colonia": datos.get("colonia", "Centro"),
-        "amenidades": amen_str,
+        "colonia": col,
+        "amenidades": ", ".join(amenidades),
         "latitud": coords[0],
         "longitud": coords[1]
     }
-    
     df_in = pd.DataFrame([fila])
     X_in, _ = preparar_features(df_in, es_entrenamiento=False, feature_cols=feature_cols)
+    pred_ml = float(modelo.predict(X_in)[0])
     
-    # Inferencia predictiva
-    pred_base = float(modelo.predict(X_in)[0])
+    # 5. Fusión Calibrada: En dimensiones fuera del rango central, el modelo físico evita aberraciones
+    if m2_c < 65 or m2_t < 65:
+        precio_estimado = int(round(precio_fisico_total * 0.90 + pred_ml * 0.10, -3))
+    else:
+        precio_estimado = int(round(precio_fisico_total * 0.65 + pred_ml * 0.35, -3))
+        
+    # Desglose final proporcional estricto: valor_terreno + valor_construccion == precio_estimado
+    ratio_t = valor_terreno_fisico / max(1.0, precio_fisico_total)
+    valor_terreno_final = int(round(precio_estimado * ratio_t, -2))
+    valor_construccion_final = precio_estimado - valor_terreno_final
     
-    # Factor de confianza basado en MAPE del modelo
-    mape = metricas.get("MAPE_PCT", 6.5)
-    r2 = metricas.get("R2_SCORE", 0.90)
-    margen_error_pct = (mape / 100.0) * 1.45  # Intervalo ~90-95%
+    p_m2_terr_final = round(valor_terreno_final / max(1.0, m2_t), 2)
+    p_m2_const_final = round(valor_construccion_final / max(1.0, m2_c), 2)
     
-    precio_estimado = int(round(pred_base, -3))
-    precio_minimo = int(round(precio_estimado * (1.0 - margen_error_pct), -3))
-    precio_maximo = int(round(precio_estimado * (1.0 + margen_error_pct), -3))
+    # Rango sugerido simétrico con porcentaje matemático exacto
+    margen_tolerancia_pct = 9.5 if not es_secundaria else 13.0
+    precio_minimo = int(round(precio_estimado * (1.0 - (margen_tolerancia_pct / 100.0)), -3))
+    precio_maximo = int(round(precio_estimado * (1.0 + (margen_tolerancia_pct / 100.0)), -3))
     
-    m2_c = fila["m2_construccion"]
-    m2_t = fila["m2_terreno"]
-    
-    p_m2_const = round(precio_estimado / m2_c, 2) if m2_c > 0 else 0.0
-    p_m2_terr = round(precio_estimado / m2_t, 2) if m2_t > 0 else 0.0
-    
-    # Factores que aumentan y disminuyen valor
+    # Factores cualitativos
     factores_pos = []
     factores_neg = []
     
-    score_cons = ESTADO_CONSERVACION_SCORES.get(datos.get("estado_conservacion", "Bueno"), 3)
+    score_cons = ESTADO_CONSERVACION_SCORES.get(estado_cons, 3)
     if score_cons >= 4:
-        factores_pos.append("Estado de conservación sobresaliente (Excelente / Bueno)")
+        factores_pos.append(f"Estado de conservación sobresaliente ({estado_cons})")
     elif score_cons <= 2:
-        factores_neg.append("Requiere mantenimiento o remodelación que deprecia el valor inmediato")
+        factores_neg.append(f"Requiere remodelación ({estado_cons}), depreciando el valor")
         
-    if "Alberca" in datos.get("amenidades", []):
-        factores_pos.append("Presencia de alberca privada (plusvalía directa +8% a +12%)")
-    if "Paneles solares" in datos.get("amenidades", []):
-        factores_pos.append("Equipamiento sustentable con paneles solares activos")
-    if "Seguridad privada" in datos.get("amenidades", []) or "Fraccionamiento privado" in datos.get("amenidades", []):
+    if "Alberca" in amenidades:
+        factores_pos.append("Presencia de alberca privada equipada (+plusvalía directa)")
+    if "Paneles solares" in amenidades:
+        factores_pos.append("Sistema de paneles solares fotovoltaicos activos")
+    if "Seguridad privada" in amenidades or "Fraccionamiento privado" in amenidades:
         factores_pos.append("Entorno de alta seguridad en régimen condominal privado")
         
-    if fila["antiguedad_anios"] > 20:
-        factores_neg.append(f"Antigüedad constructiva acumulada ({int(fila['antiguedad_anios'])} años)")
-    elif fila["antiguedad_anios"] <= 3:
-        factores_pos.append("Inmueble seminuevo / preventa con desgaste estructural nulo")
-        
-    if fila["estacionamientos"] < 2 and m2_c > 130:
-        factores_neg.append("Déficit de estacionamiento para las dimensiones de la propiedad")
-    elif fila["estacionamientos"] >= 3:
-        factores_pos.append(f"Cochera amplia para {int(fila['estacionamientos'])} vehículos")
+    if antiguedad > 20:
+        factores_neg.append(f"Depreciación acumulada por antigüedad constructiva ({int(antiguedad)} años)")
+    elif antiguedad <= 3:
+        factores_pos.append("Inmueble seminuevo con desgaste estructural nulo")
         
     if not factores_pos:
-        factores_pos.append("Dimensiones equilibradas y buena adaptabilidad arquitectónica")
+        factores_pos.append(f"Ubicación consolidada en {col}, {mun}")
     if not factores_neg:
-        factores_neg.append("No se identificaron factores negativos severos en el inventario capturado")
+        factores_neg.append("No se identificaron factores negativos severos en la propiedad")
         
-    # Testigos comparables de la base de datos real (por defecto 12 testigos)
+    # Testigos comparables de mercado real
     num_comps = int(datos.get("num_comparables", 12))
     comparables = buscar_comparables_reales(
         municipio=mun,
-        colonia=datos.get("colonia", ""),
+        colonia=col,
         m2_c=m2_c,
         precio_ref=precio_estimado,
         recamaras=float(fila["recamaras"]),
@@ -298,15 +374,34 @@ def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
         k=num_comps
     )
     
-    # Confianza
-    nivel_confianza = min(98.5, max(85.0, round(r2 * 100.0 - (margen_error_pct * 10.0), 1)))
+    # Confianza final
+    nivel_confianza = stats_col["nivel_confianza"]
+    if score_cons <= 2:
+        nivel_confianza -= 3.0
+    nivel_confianza = min(96.0, max(70.0, round(nivel_confianza, 1)))
     
     return {
         "precio_estimado": precio_estimado,
         "precio_minimo": precio_minimo,
         "precio_maximo": precio_maximo,
-        "precio_m2_construccion": p_m2_const,
-        "precio_m2_terreno": p_m2_terr,
+        "margen_tolerancia_pct": margen_tolerancia_pct,
+        # Desglose componentes (Norma SHF / Físico)
+        "valor_terreno": valor_terreno_final,
+        "valor_construccion": valor_construccion_final,
+        "precio_m2_construccion": p_m2_const_final,
+        "precio_m2_terreno": p_m2_terr_final,
+        # Estadísticas de la colonia
+        "precio_suelo_m2_mediana": p_suelo_mediana,
+        "precio_suelo_m2_promedio": p_suelo_promedio,
+        "precio_suelo_m2_min": p_suelo_min,
+        "precio_suelo_m2_max": p_suelo_max,
+        "precio_const_m2_mediana": p_const_mediana,
+        "precio_const_m2_promedio": p_const_promedio,
+        "n_propiedades_analizadas": n_analizadas,
+        "tipo_referencia": tipo_ref,
+        "es_referencia_secundaria": es_secundaria,
+        "colonias_utilizadas": cols_usadas,
+        "nota_metodologica": nota_metodo,
         "nivel_confianza": nivel_confianza,
         "modelo_utilizado": paquete["nombre_modelo"],
         "metricas_modelo": metricas,
@@ -314,7 +409,7 @@ def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
         "factores_negativos": factores_neg,
         "comparables": comparables,
         "municipio": mun,
-        "colonia": datos.get("colonia", "Centro"),
+        "colonia": col,
         "m2_construccion": m2_c,
         "m2_terreno": m2_t,
         "fecha_valuacion": pd.Timestamp.now().strftime("%d/%m/%Y")

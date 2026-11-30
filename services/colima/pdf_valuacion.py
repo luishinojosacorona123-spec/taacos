@@ -147,13 +147,19 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     story.append(kpi_table)
     story.append(Spacer(1, 10))
     
-    # 3. DETALLE DEL INMUEBLE VALUADO
-    story.append(Paragraph("1. CARACTERÍSTICAS DEL INMUEBLE EVALUADO", section_style))
+    # 3. DETALLE DEL INMUEBLE VALUADO Y ENFOQUE FÍSICO SHF
+    story.append(Paragraph("1. CARACTERÍSTICAS DEL INMUEBLE Y DESGLOSE FÍSICO (NORMA SHF)", section_style))
     
     mun = res_val.get("municipio", "Colima")
     col = res_val.get("colonia", "Centro")
     m2_c = res_val.get("m2_construccion", 0)
     m2_t = res_val.get("m2_terreno", 0)
+    v_terr = res_val.get("valor_terreno", 0)
+    v_const = res_val.get("valor_construccion", 0)
+    p_terr_m2 = res_val.get("precio_m2_terreno", 0)
+    p_suelo_med = res_val.get("precio_suelo_m2_mediana", p_terr_m2)
+    n_prop = res_val.get("n_propiedades_analizadas", 0)
+    tipo_ref = res_val.get("tipo_referencia", "Directa")
     
     inmueble_data = [
         [
@@ -162,9 +168,9 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
             Paragraph(f"<b>Superficie Construcción:</b> {m2_c:,.0f} m²", body_style),
         ],
         [
-            Paragraph("<b>Tipo:</b> Casa Habitacional", body_style),
-            Paragraph("<b>Estado de Conservación:</b> Bueno / Regular", body_style),
-            Paragraph("<b>Uso de Suelo:</b> Habitacional Urbano", body_style),
+            Paragraph(f"<b>Componente Suelo:</b> ${v_terr:,.0f} MXN<br/><font size=7 color='#64748b'>({m2_t:,.0f} m² × ${p_terr_m2:,.0f}/m²)</font>", body_style),
+            Paragraph(f"<b>Componente Obra:</b> ${v_const:,.0f} MXN<br/><font size=7 color='#64748b'>({m2_c:,.0f} m² × ${p_m2_c:,.0f}/m²)</font>", body_style),
+            Paragraph(f"<b>Referencia Colonia:</b> ${p_suelo_med:,.0f}/m² suelo<br/><font size=7 color='#64748b'>{n_prop} props. analizadas ({tipo_ref})</font>", body_style),
         ]
     ]
     t_inmueble = Table(inmueble_data, colWidths=[200, 170, 170])
