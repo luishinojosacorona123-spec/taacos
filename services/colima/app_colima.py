@@ -517,6 +517,29 @@ def render_valora_colima():
                 """, unsafe_allow_html=True)
 
             st.markdown("<br/>", unsafe_allow_html=True)
+
+            # Banner de Fuentes de Alta Precisión Integradas
+            st.markdown(f"""
+            <div style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 18px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                <div style="font-weight: 700; color: #0f172a; font-size: 0.95rem; margin-bottom: 8px; display:flex; align-items:center; gap:8px;">
+                    <span>🎯 Valuación Homologada con Fuentes Oficiales de Precisión (Alineación con Mercado Real)</span>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; font-size: 0.82rem; color: #334155;">
+                    <div style="background:white; padding:8px 12px; border-radius:6px; border-left:3px solid #2563eb;">
+                        <b>🏛️ Sociedad Hipotecaria Federal (SHF):</b> Factor de cierre notarial aplicado (<b>-7.0%</b> sobre precios de oferta en portales).
+                    </div>
+                    <div style="background:white; padding:8px 12px; border-radius:6px; border-left:3px solid #059669;">
+                        <b>🏗️ Tabulador Paramétrico CMIC 2024-2026:</b> Costo de reposición nuevo tipificado (<b>${res.get('crn_m2_cmic', 15800):,.0f}/m²</b>).
+                    </div>
+                    <div style="background:white; padding:8px 12px; border-radius:6px; border-left:3px solid #7c3aed;">
+                        <b>📐 Depreciación Ross-Heidecke (FECOVAL):</b> Condición física del <b>{res.get('factor_ross_heidecke', 1.0)*100:.1f}%</b> por edad y conservación.
+                    </div>
+                    <div style="background:white; padding:8px 12px; border-radius:6px; border-left:3px solid #ea580c;">
+                        <b>📏 Factor Schenkel SHF:</b> Ajuste por escala del lote (<b>{res.get('factor_schenkel', 1.0):.3f}</b> para {res['m2_terreno']:.0f} m²).
+                    </div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
             
             # Bloque de Desglose Físico (Norma SHF: Suelo vs Construcción - Sin Doble Conteo)
             pct_terr = (res['valor_terreno'] / max(1.0, res['precio_estimado'])) * 100.0
@@ -757,22 +780,26 @@ def render_valora_colima():
                 comps_filtrados = comps[:num_ver]
                 df_comps = pd.DataFrame(comps_filtrados)
                 
+                if "precio_cierre_shf" not in df_comps.columns:
+                    df_comps["precio_cierre_shf"] = (df_comps["precio_mxn"] * 0.93).round(-3)
                 if "precio_m2" not in df_comps.columns:
                     df_comps["precio_m2"] = (df_comps["precio_mxn"] / df_comps["m2_construccion"]).round(2)
                 
-                cols_show = ["id", "colonia", "municipio", "precio_mxn", "precio_m2", "m2_construccion", "recamaras", "banos", "fuente", "diferencia_pct", "tipo_precio"]
+                cols_show = ["id", "colonia", "municipio", "precio_mxn", "precio_cierre_shf", "precio_m2", "m2_construccion", "recamaras", "banos", "fuente", "diferencia_pct"]
                 df_comps_renamed = df_comps[cols_show].copy()
-                df_comps_renamed.columns = ["ID Testigo", "Colonia", "Municipio", "Precio Ref. MXN", "Precio M²", "M² Const.", "Rec.", "Baños", "Fuente Origen", "Diferencia %", "Tipo de Registro"]
-                df_comps_renamed["Precio Ref. MXN"] = df_comps_renamed["Precio Ref. MXN"].apply(lambda x: f"${x:,.0f} MXN")
+                df_comps_renamed.columns = ["ID Testigo", "Colonia", "Municipio", "Precio Lista (Oferta)", "Cierre Est. SHF (-7%)", "Precio M²", "M² Const.", "Rec.", "Baños", "Fuente Origen", "Diferencia %"]
+                df_comps_renamed["Precio Lista (Oferta)"] = df_comps_renamed["Precio Lista (Oferta)"].apply(lambda x: f"${x:,.0f} MXN")
+                df_comps_renamed["Cierre Est. SHF (-7%)"] = df_comps_renamed["Cierre Est. SHF (-7%)"].apply(lambda x: f"${x:,.0f} MXN")
                 df_comps_renamed["Precio M²"] = df_comps_renamed["Precio M²"].apply(lambda x: f"${x:,.0f}/m²")
                 df_comps_renamed["Diferencia %"] = df_comps_renamed["Diferencia %"].apply(lambda x: f"+{x:.1f}%" if x >= 0 else f"{x:.1f}%")
                 
                 p_prom_comps = df_comps["precio_mxn"].mean()
+                p_prom_cierre = df_comps["precio_cierre_shf"].mean()
                 m2_prom_comps = df_comps["precio_m2"].mean()
                 st.markdown(
                     f"<div style='background:#f1f5f9; padding:8px 14px; border-radius:8px; font-size:0.85rem; color:#334155; margin-bottom:8px; border:1px solid #e2e8f0;'>"
-                    f"📊 <b>Resumen de los {len(comps_filtrados)} testigos seleccionados:</b> Precio promedio de <b>${p_prom_comps:,.0f} MXN</b> "
-                    f"con valor medio de <b>${m2_prom_comps:,.0f} MXN/m²</b> de construcción."
+                    f"📊 <b>Homologación Notarial SHF:</b> Precio promedio de oferta en portales de <b>${p_prom_comps:,.0f} MXN</b> "
+                    f"con valor real de cierre estimado de <b>${p_prom_cierre:,.0f} MXN</b> (descuento del 7% de negociación en escrituración)."
                     f"</div>",
                     unsafe_allow_html=True
                 )

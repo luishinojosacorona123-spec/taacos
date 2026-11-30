@@ -1,6 +1,6 @@
 {
-  "modelo": "GradientBoostingRegressor(learning_rate=0.07, max_depth=5, min_samples_split=4,\n                          n_estimators=180, random_state=42)",
-  "nombre_modelo": "Gradient Boosting Regressor",
+  "modelo": "ExtraTreesRegressor(max_depth=18, n_estimators=220, n_jobs=-1, random_state=42)",
+  "nombre_modelo": "Extra Trees Regressor",
   "feature_cols": [
     "m2_terreno",
     "m2_construccion",
@@ -15,6 +15,11 @@
     "ratio_const_terr",
     "banos_totales",
     "score_conservacion",
+    "f_schenkel",
+    "f_ross_heidecke",
+    "precio_suelo_m2_mediana",
+    "precio_const_m2_mediana",
+    "precio_base_colonia",
     "amen_alberca",
     "amen_jard\u00edn",
     "amen_terraza",
@@ -46,50 +51,51 @@
     "tipo_Residencia campestre"
   ],
   "metricas": {
-    "MAE_MXN": 803200.2,
-    "RMSE_MXN": 1163974.82,
-    "R2_SCORE": 0.8539,
-    "MAPE_PCT": 16.73
+    "MAE_MXN": 604416.42,
+    "RMSE_MXN": 871879.23,
+    "R2_SCORE": 0.918,
+    "MAPE_PCT": 12.52
   },
   "todas_metricas": {
     "Regresi\u00f3n Lineal M\u00faltiple": {
-      "MAE_MXN": 1048851.3,
-      "RMSE_MXN": 1488941.85,
-      "R2_SCORE": 0.761,
-      "MAPE_PCT": 24.9
+      "MAE_MXN": 652788.37,
+      "RMSE_MXN": 1011932.8,
+      "R2_SCORE": 0.8896,
+      "MAPE_PCT": 13.27
     },
     "Random Forest Regressor": {
-      "MAE_MXN": 845674.37,
-      "RMSE_MXN": 1213599.56,
-      "R2_SCORE": 0.8412,
-      "MAPE_PCT": 18.46
+      "MAE_MXN": 627739.15,
+      "RMSE_MXN": 909979.83,
+      "R2_SCORE": 0.9107,
+      "MAPE_PCT": 12.78
     },
     "Gradient Boosting Regressor": {
-      "MAE_MXN": 803200.2,
-      "RMSE_MXN": 1163974.82,
-      "R2_SCORE": 0.8539,
-      "MAPE_PCT": 16.73
+      "MAE_MXN": 608440.38,
+      "RMSE_MXN": 892341.42,
+      "R2_SCORE": 0.9142,
+      "MAPE_PCT": 12.34
     },
     "Extra Trees Regressor": {
-      "MAE_MXN": 834851.89,
-      "RMSE_MXN": 1247277.32,
-      "R2_SCORE": 0.8323,
-      "MAPE_PCT": 17.94
+      "MAE_MXN": 604416.42,
+      "RMSE_MXN": 871879.23,
+      "R2_SCORE": 0.918,
+      "MAPE_PCT": 12.52
     }
   },
   "importancias": {
-    "longitud": 0.2787,
-    "m2_jardin": 0.2088,
-    "m2_construccion": 0.171,
-    "m2_terreno": 0.1536,
-    "amen_alberca": 0.0262,
-    "mun_Manzanillo": 0.0245,
-    "latitud": 0.023,
-    "mun_Colima": 0.0172,
-    "score_conservacion": 0.0168,
-    "antiguedad_anios": 0.0159
+    "precio_base_colonia": 0.4806,
+    "estacionamientos": 0.0909,
+    "precio_suelo_m2_mediana": 0.089,
+    "precio_const_m2_mediana": 0.0782,
+    "m2_construccion": 0.0631,
+    "f_schenkel": 0.0447,
+    "tipo_Residencia campestre": 0.0243,
+    "mun_Manzanillo": 0.0228,
+    "m2_terreno": 0.0221,
+    "recamaras": 0.0113
   },
+  "es_log_target": true,
   "n_entrenamiento": 2288,
   "n_prueba": 572,
-  "fecha_entrenamiento": "2026-11-30 08:53:25"
+  "fecha_entrenamiento": "2026-11-30 16:53:44"
 }
