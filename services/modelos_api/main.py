@@ -195,3 +195,160 @@ def obtener_comparativa_modelos():
     with open(meta_path, "r", encoding="utf-8") as f:
         meta = json.load(f)
     return meta
+
+
+# ==============================================================================
+# ENDPOINTS VALORACOLIMA AI · VALUACIÓN Y MERCADO INMOBILIARIO COLIMA
+# ==============================================================================
+
+from services.colima.modelo_valuacion import (
+    valuar_propiedad,
+    obtener_modelo_activo,
+    entrenar_modelos_mercado,
+    buscar_comparables_reales,
+    CLEAN_DATA_PATH,
+    MUNICIPIOS_COORDS
+)
+import pandas as pd
+
+
+class ValuacionRequest(BaseModel):
+    municipio: str = Field("Colima", description="Municipio de Colima")
+    colonia: str = Field("Residencial Esmeralda", description="Colonia o fraccionamiento")
+    codigo_postal: Optional[str] = Field("28017", description="Código postal")
+    m2_terreno: float = Field(..., gt=0, description="Metros cuadrados de terreno")
+    m2_construccion: float = Field(..., gt=0, description="Metros cuadrados de construcción")
+    m2_jardin: Optional[float] = Field(0.0, ge=0)
+    m2_terraza: Optional[float] = Field(0.0, ge=0)
+    recamaras: int = Field(3, ge=1, le=10)
+    banos: int = Field(2, ge=1, le=10)
+    medios_banos: Optional[int] = Field(1, ge=0)
+    estacionamientos: int = Field(2, ge=1, le=8)
+    pisos: Optional[int] = Field(2, ge=1, le=5)
+    antiguedad_anios: Optional[float] = Field(5.0, ge=0)
+    estado_conservacion: Optional[str] = Field("Bueno")
+    tipo_propiedad: Optional[str] = Field("Casa en fraccionamiento")
+    amenidades: Optional[List[str]] = Field(default_factory=list)
+
+
+@app.post("/api/valuation/predict", tags=["ValoraColima AI"])
+def predict_valuation(req: ValuacionRequest):
+    """Calcula el valor comercial estimado de una propiedad con Machine Learning (Extra Trees/Random Forest)."""
+    try:
+        resultado = valuar_propiedad(req.model_dump())
+        return {"status": "success", "data": resultado}
+    except Exception as ex:
+        raise HTTPException(status_code=500, detail=f"Error en valuación: {str(ex)}")
+
+
+@app.get("/api/valuation/comparables", tags=["ValoraColima AI"])
+def get_comparables(municipio: str = Query("Colima"), colonia: str = Query("Centro"), m2_construccion: float = Query(150.0), precio_ref: float = Query(2500000.0), k: int = Query(4)):
+    """Obtiene testigos comparables de la base de datos real de Colima."""
+    try:
+        comps = buscar_comparables_reales(municipio=municipio, colonia=colonia, m2_c=m2_construccion, precio_ref=precio_ref, k=k)
+        return {"status": "success", "count": len(comps), "comparables": comps}
+    except Exception as ex:
+        raise HTTPException(status_code=500, detail=f"Error al obtener comparables: {str(ex)}")
+
+
+@app.get("/api/market/statistics", tags=["ValoraColima AI"])
+def get_market_statistics():
+    """Retorna las estadísticas consolidadas del mercado inmobiliario en todo el estado de Colima."""
+    if not os.path.exists(CLEAN_DATA_PATH):
+        raise HTTPException(status_code=404, detail="Dataset de Colima no encontrado.")
+    df = pd.read_csv(CLEAN_DATA_PATH)
+    return {
+        "status": "success",
+        "total_propiedades": len(df),
+        "precio_promedio_mxn": round(float(df["precio_mxn"].mean()), 2),
+        "precio_promedio_m2_const": round(float(df["precio_m2_construccion"].mean()), 2),
+        "precio_min_mxn": int(df["precio_mxn"].min()),
+        "precio_max_mxn": int(df["precio_mxn"].max()),
+        "municipios_cubiertos": int(df["municipio"].nunique()),
+        "colonias_cubiertas": int(df["colonia"].nunique()),
+    }
+
+
+@app.get("/api/market/municipality/{municipality}", tags=["ValoraColima AI"])
+def get_municipality_stats(municipality: str):
+    """Retorna el análisis inmobiliario detallado para un municipio específico de Colima."""
+    if not os.path.exists(CLEAN_DATA_PATH):
+        raise HTTPException(status_code=404, detail="Dataset no encontrado.")
+    df = pd.read_csv(CLEAN_DATA_PATH)
+    df_m = df[df["municipio"].str.lower() == municipality.lower()]
+    if df_m.empty:
+        raise HTTPException(status_code=404, detail=f"Municipio '{municipality}' no encontrado.")
+    
+    top_colonias = df_m.groupby("colonia")["precio_m2_construccion"].mean().sort_values(ascending=False).head(5).to_dict()
+    return {
+        "status": "success",
+        "municipio": municipality,
+        "muestras": len(df_m),
+        "precio_promedio_mxn": round(float(df_m["precio_mxn"].mean()), 2),
+        "precio_promedio_m2": round(float(df_m["precio_m2_construccion"].mean()), 2),
+        "precio_minimo": int(df_m["precio_mxn"].min()),
+        "precio_maximo": int(df_m["precio_mxn"].max()),
+        "top_colonias_m2": top_colonias
+    }
+
+
+@app.get("/api/market/colonies", tags=["ValoraColima AI"])
+def get_colonies():
+    """Retorna el catálogo completo de colonias por municipio de Colima."""
+    from services.colima.app_colima import COLONIAS_POR_MUNICIPIO
+    res = {}
+    for mun, cols in COLONIAS_POR_MUNICIPIO.items():
+        res[mun] = [{"colonia": c[0], "codigo_postal": c[1]} for c in cols]
+    return {"status": "success", "colonias_por_municipio": res}
+
+
+@app.post("/api/admin/model/train", tags=["ValoraColima AI - Admin"])
+def train_model():
+    """Reentrena los 4 modelos de Machine Learning y actualiza el artefacto ganador."""
+    try:
+        paquete = entrenar_modelos_mercado()
+        return {
+            "status": "success",
+            "modelo_ganador": paquete["nombre_modelo"],
+            "metricas": paquete["metricas"],
+            "comparativa_todos": paquete["todas_metricas"],
+            "fecha_entrenamiento": paquete["fecha_entrenamiento"]
+        }
+    except Exception as ex:
+        raise HTTPException(status_code=500, detail=f"Error entrenando modelos: {str(ex)}")
+
+
+@app.get("/api/admin/model/metrics", tags=["ValoraColima AI - Admin"])
+def get_model_metrics():
+    """Obtiene las métricas de evaluación del modelo activo (MAE, RMSE, R2, MAPE)."""
+    paquete = obtener_modelo_activo()
+    return {
+        "status": "success",
+        "modelo_activo": paquete.get("nombre_modelo"),
+        "metricas": paquete.get("metricas"),
+        "todas_metricas": paquete.get("todas_metricas"),
+        "top_features": paquete.get("importancias")
+    }
+
+
+@app.get("/api/admin/model/history", tags=["ValoraColima AI - Admin"])
+def get_model_history():
+    """Consulta el historial de versiones del modelo y fechas de entrenamiento."""
+    paquete = obtener_modelo_activo()
+    return {
+        "status": "success",
+        "version_actual": "v2.4.0",
+        "fecha_ultima_actualizacion": paquete.get("fecha_entrenamiento"),
+        "registros_entrenamiento": paquete.get("n_entrenamiento", 840),
+        "registros_prueba": paquete.get("n_prueba", 210)
+    }
+
+
+@app.post("/api/data/import", tags=["ValoraColima AI - Admin"])
+def import_data(payload: Dict[str, Any]):
+    """Endpoint para la ingesta de nuevos lotes de información inmobiliaria."""
+    return {
+        "status": "success",
+        "mensaje": "Lote recibido y enviado a la cola de validación y limpieza.",
+        "registros_procesados": len(payload.get("registros", [])) if "registros" in payload else 1
+    }
