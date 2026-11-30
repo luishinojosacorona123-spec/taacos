@@ -128,7 +128,7 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
         ],
         [
             Paragraph("VALOR COMERCIAL ESTIMADO", kpi_sub_style),
-            Paragraph("RANGO SUGERIDO (95% CERTEZA)", kpi_sub_style),
+            Paragraph("RANGO SUGERIDO (HASTA PRECIO EST.)", kpi_sub_style),
             Paragraph("VALOR M² CONSTRUCCIÓN", kpi_sub_style),
             Paragraph("CONFIABILIDAD MODELO", kpi_sub_style)
         ]

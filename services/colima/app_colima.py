@@ -450,8 +450,8 @@ def render_valora_colima():
                 st.markdown(f"""
                 <div class="kavak-kpi-box" style="border-top: 4px solid #2563eb;">
                     <div class="kavak-kpi-lbl">Precio Estimado</div>
-                    <div class="kavak-kpi-val" style="color:#2563eb;">${res['precio_estimado']:,.0f}</div>
-                    <div style="font-size:0.8rem; color:#64748b;">MXN Pesos Mexicanos</div>
+                    <div class="kavak-kpi-val" style="color:#2563eb; font-size:1.35rem; white-space:nowrap;">${res['precio_estimado']:,.0f}</div>
+                    <div style="font-size:0.75rem; color:#64748b;">MXN Pesos Mexicanos</div>
                 </div>
                 """, unsafe_allow_html=True)
             with r2:
@@ -459,10 +459,10 @@ def render_valora_colima():
                 st.markdown(f"""
                 <div class="kavak-kpi-box" style="border-top: 4px solid #059669;">
                     <div class="kavak-kpi-lbl">Rango Sugerido</div>
-                    <div style="font-size:1.15rem; font-weight:700; color:#0f172a; margin:8px 0;">
+                    <div style="font-size:1.02rem; font-weight:700; color:#0f172a; margin:8px 0; white-space:nowrap;">
                         ${res['precio_minimo']:,.0f} - ${res['precio_maximo']:,.0f}
                     </div>
-                    <div style="font-size:0.8rem; color:#059669;">Tolerancia exacta: ±{tol_pct:.1f}%</div>
+                    <div style="font-size:0.75rem; color:#059669;">Tope: Precio Estimado (-{tol_pct:.1f}%)</div>
                 </div>
                 """, unsafe_allow_html=True)
             with r3:

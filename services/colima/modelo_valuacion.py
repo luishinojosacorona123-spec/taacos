@@ -353,10 +353,10 @@ def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
     p_m2_terr_final = round(valor_terreno_final / max(1.0, m2_t), 2)
     p_m2_const_final = round(valor_construccion_final / max(1.0, m2_c), 2)
     
-    # Rango sugerido simétrico con porcentaje matemático exacto
+    # Rango sugerido que no rebasa el precio estimado (tope máximo en precio_estimado)
     margen_tolerancia_pct = 9.5 if not es_secundaria else 13.0
+    precio_maximo = precio_estimado
     precio_minimo = int(round(precio_estimado * (1.0 - (margen_tolerancia_pct / 100.0)), -3))
-    precio_maximo = int(round(precio_estimado * (1.0 + (margen_tolerancia_pct / 100.0)), -3))
     
     # Diferencia comercial vs catastral total
     dif_comercial_cat_pct = round(((precio_estimado - valor_catastral_total) / max(1.0, valor_catastral_total)) * 100.0, 1)
