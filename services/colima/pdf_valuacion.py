@@ -193,9 +193,49 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     ]))
     story.append(t_inmueble)
     story.append(Spacer(1, 8))
+
+    # 4. ANÁLISIS DE ADQUISICIÓN HISTÓRICA E INFLACIÓN (INPC MÉXICO) - SI SE REGISTRÓ
+    if res_val.get("analisis_inflacion"):
+        inf_pdf = res_val["analisis_inflacion"]
+        sec_num = 2
+        story.append(Paragraph(f"{sec_num}. ANÁLISIS PATRIMONIAL E INFLACIÓN ACUMULADA (INPC MÉXICO)", section_style))
+        sign_r = "+" if inf_pdf['plusvalia_real_mxn'] >= 0 else ""
+        cagr_sign = "+" if inf_pdf['cagr_real_pct'] >= 0 else ""
+        color_r_hex = "#059669" if inf_pdf['supera_inflacion'] else "#dc2626"
+        
+        inf_table_data = [
+            [
+                Paragraph(f"<b>Precio Compra Original ({inf_pdf['anio_compra']}):</b><br/>${inf_pdf['precio_compra']:,.0f} MXN", body_style),
+                Paragraph(f"<b>Inflación Acumulada ({inf_pdf['anios_transcurridos']} años):</b><br/>+{inf_pdf['inflacion_acumulada_pct']:.1f}% (INPC {inf_pdf['inpc_compra']} ➔ {inf_pdf['inpc_actual']})", body_style),
+                Paragraph(f"<b>Costo Indexado Inflación:</b><br/>${inf_pdf['valor_indexado_inflacion']:,.0f} MXN", body_style),
+            ],
+            [
+                Paragraph(f"<b>Plusvalía Nominal:</b><br/>+${inf_pdf['plusvalia_nominal_mxn']:,.0f} MXN (+{inf_pdf['plusvalia_nominal_pct']:.1f}%)", body_style),
+                Paragraph(f"<b>Plusvalía Real Neta:</b><br/><font color='{color_r_hex}'><b>{sign_r}${inf_pdf['plusvalia_real_mxn']:,.0f} MXN ({sign_r}{inf_pdf['plusvalia_real_pct']:.1f}%)</b></font>", body_style),
+                Paragraph(f"<b>Rendimiento Anualizado:</b><br/>CAGR Nom: +{inf_pdf['cagr_nominal_pct']:.2f}% | Real: {cagr_sign}{inf_pdf['cagr_real_pct']:.2f}%", body_style),
+            ],
+            [
+                Paragraph(f"<b>Diagnóstico de Salud Patrimonial:</b> {inf_pdf['salud_patrimonial']}. <font size=7 color='#64748b'>{inf_pdf['mensaje_salud']}</font>", body_style),
+                "", ""
+            ]
+        ]
+        t_inflacion_pdf = Table(inf_table_data, colWidths=[180, 180, 180])
+        t_inflacion_pdf.setStyle(TableStyle([
+            ('SPAN', (0, 2), (2, 2)),
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#f8fafc")),
+            ('BOX', (0, 0), (-1, -1), 0.8, gray_border),
+            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        story.append(t_inflacion_pdf)
+        story.append(Spacer(1, 8))
+        next_sec = 3
+    else:
+        next_sec = 2
     
-    # 4. FACTORES POSITIVOS Y NEGATIVOS
-    story.append(Paragraph("2. ANÁLISIS CUALITATIVO DE VALOR (MÉTODO KAVAK)", section_style))
+    # 5. FACTORES POSITIVOS Y NEGATIVOS
+    story.append(Paragraph(f"{next_sec}. ANÁLISIS CUALITATIVO DE VALOR (MÉTODO KAVAK)", section_style))
     
     f_pos = res_val.get("factores_positivos", ["Plusvalía positiva de la zona"])
     f_neg = res_val.get("factores_negativos", ["Depreciación natural por edad"])
@@ -224,8 +264,8 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     story.append(factores_table)
     story.append(Spacer(1, 10))
     
-    # 5. TESTIGOS COMPARABLES DE MERCADO
-    story.append(Paragraph("3. TESTIGOS COMPARABLES DEL MERCADO REAL (COLIMA)", section_style))
+    # 6. TESTIGOS COMPARABLES DE MERCADO
+    story.append(Paragraph(f"{next_sec + 1}. TESTIGOS COMPARABLES DEL MERCADO REAL (COLIMA)", section_style))
     story.append(Paragraph("<font size=7 color='#64748b'><i>Nota metodológica: Las siguientes propiedades son testigos de referencia estadística homologados en la base de datos real de Colima. No constituyen oferta comercial activa de compraventa.</i></font>", body_style))
     story.append(Spacer(1, 4))
     
@@ -261,8 +301,8 @@ def generar_pdf_valuacion(res_val: dict) -> bytes:
     story.append(t_comp)
     story.append(Spacer(1, 8))
     
-    # 6. METODOLOGÍA Y FIRMA TÉCNICA
-    story.append(Paragraph("4. SUSTENTO TÉCNICO Y MOTOR DE MACHINE LEARNING", section_style))
+    # 7. METODOLOGÍA Y FIRMA TÉCNICA
+    story.append(Paragraph(f"{next_sec + 2}. SUSTENTO TÉCNICO Y MOTOR DE MACHINE LEARNING", section_style))
     mod_nom = res_val.get("modelo_utilizado", "Extra Trees Regressor")
     mets = res_val.get("metricas_modelo", {})
     r2_val = mets.get("R2_SCORE", 0.82)

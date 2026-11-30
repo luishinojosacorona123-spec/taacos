@@ -11,6 +11,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
+import plotly.graph_objects as go
 import streamlit as st
 
 from services.colima.modelo_valuacion import (
@@ -381,6 +382,50 @@ def render_valora_colima():
                 antiguedad = st.number_input("Antigüedad (Años)", min_value=0, max_value=50, value=5, step=1)
                 st.caption(f"Ratio Construcción / Terreno: {(m2_const / max(1.0, m2_terr)):.2f}")
 
+            # Sub-bloque opcional: Adquisición Histórica e Inflación Acumulada
+            st.markdown("<div style='margin-top:10px;'></div>", unsafe_allow_html=True)
+            incluir_adq = st.checkbox(
+                "📈 Registrar precio y año de compra original (Opcional · Calcula inflación INPC y plusvalía real)",
+                value=False,
+                key="chk_incluir_adquisicion",
+                help="Activa este análisis para indexar tu costo original con la serie histórica oficial de inflación del INEGI/Banxico."
+            )
+            
+            anio_compra_def = max(1970, 2026 - int(antiguedad))
+            if incluir_adq:
+                col_ad1, col_ad2 = st.columns(2)
+                with col_ad1:
+                    anio_compra = st.number_input(
+                        "Año en que se adquirió la propiedad",
+                        min_value=1970,
+                        max_value=2026,
+                        value=anio_compra_def,
+                        step=1,
+                        help="Año de compra o escrituración original del inmueble."
+                    )
+                with col_ad2:
+                    precio_compra = st.number_input(
+                        "Precio de adquisición original (MXN)",
+                        min_value=10000.0,
+                        max_value=100000000.0,
+                        value=1200000.0,
+                        step=50000.0,
+                        format="%.0f",
+                        help="Monto total pagado en pesos mexicanos al adquirir la propiedad."
+                    )
+                
+                # Validaciones UX explicativas
+                anio_const_aprox = 2026 - int(antiguedad)
+                if anio_compra > anio_const_aprox:
+                    st.caption(f"💡 *Nota:* Propiedad con {int(antiguedad)} años de antigüedad constructiva adquirida en {anio_compra} (compra de reventa / segunda mano).")
+                elif anio_compra < anio_const_aprox:
+                    st.caption(f"💡 *Nota:* Adquisición en {anio_compra} previa al fin de obra (preventa o compra inicial de terreno).")
+                else:
+                    st.caption(f"💡 *Nota:* Adquisición como obra nueva / primera ocupación en {anio_compra}.")
+            else:
+                anio_compra = anio_compra_def
+                precio_compra = 0.0
+
             st.markdown("<hr style='margin:12px 0;'/>", unsafe_allow_html=True)
             st.markdown("#### Paso 4 · Estado de Conservación y Amenidades")
             col_e1, col_e2 = st.columns([1, 2])
@@ -423,7 +468,10 @@ def render_valora_colima():
                 "antiguedad_anios": antiguedad,
                 "estado_conservacion": estado_cons,
                 "amenidades": amen_seleccionadas,
-                "num_comparables": 25
+                "num_comparables": 25,
+                "incluir_adquisicion": incluir_adq,
+                "anio_compra_historico": anio_compra,
+                "precio_compra_historico": precio_compra
             }
             with st.spinner("Ejecutando modelo de Machine Learning y buscando comparables en Colima..."):
                 resultado = valuar_propiedad(input_valuacion)
@@ -515,6 +563,125 @@ def render_valora_colima():
                 </div>
             </div>
             """, unsafe_allow_html=True)
+
+            # ==============================================================================
+            # BLOQUE: ANÁLISIS PATRIMONIAL, INFLACIÓN (INPC) Y PLUSVALÍA REAL
+            # ==============================================================================
+            if res.get("analisis_inflacion"):
+                inf = res["analisis_inflacion"]
+                st.markdown("#### 📈 Análisis Patrimonial, Inflación y Plusvalía Real")
+                st.caption(
+                    f"Comparativa del valor presente de tu inversión inicial adquirida en **{inf['anio_compra']}** "
+                    f"indexada con la serie oficial de inflación (INPC México / INEGI, Base 2018=100):"
+                )
+
+                c_inf1, c_inf2, c_inf3, c_inf4 = st.columns(4)
+                with c_inf1:
+                    st.markdown(f"""
+                    <div class="kavak-kpi-box" style="border-top: 4px solid #3b82f6;">
+                        <div class="kavak-kpi-lbl">Precio Compra Original</div>
+                        <div class="kavak-kpi-val" style="color:#3b82f6; font-size:1.35rem; white-space:nowrap;">${inf['precio_compra']:,.0f}</div>
+                        <div style="font-size:0.75rem; color:#64748b;">Año {inf['anio_compra']} ({inf['anios_transcurridos']} años)</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_inf2:
+                    st.markdown(f"""
+                    <div class="kavak-kpi-box" style="border-top: 4px solid #f59e0b;">
+                        <div class="kavak-kpi-lbl">Inflación Acumulada</div>
+                        <div class="kavak-kpi-val" style="color:#d97706; font-size:1.35rem; white-space:nowrap;">+{inf['inflacion_acumulada_pct']:.1f}%</div>
+                        <div style="font-size:0.75rem; color:#64748b;">INPC Base {inf['inpc_compra']} ➔ {inf['inpc_actual']}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_inf3:
+                    st.markdown(f"""
+                    <div class="kavak-kpi-box" style="border-top: 4px solid #6366f1;">
+                        <div class="kavak-kpi-lbl">Valor Indexado Inflación</div>
+                        <div class="kavak-kpi-val" style="color:#4f46e5; font-size:1.35rem; white-space:nowrap;">${inf['valor_indexado_inflacion']:,.0f}</div>
+                        <div style="font-size:0.75rem; color:#64748b;">Costo a pesos de 2026</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_inf4:
+                    sign_real = "+" if inf['plusvalia_real_mxn'] >= 0 else ""
+                    color_real = "#059669" if inf['supera_inflacion'] else "#dc2626"
+                    st.markdown(f"""
+                    <div class="kavak-kpi-box" style="border-top: 4px solid {color_real};">
+                        <div class="kavak-kpi-lbl">Plusvalía Real Neta</div>
+                        <div class="kavak-kpi-val" style="color:{color_real}; font-size:1.35rem; white-space:nowrap;">{sign_real}${inf['plusvalia_real_mxn']:,.0f}</div>
+                        <div style="font-size:0.75rem; color:{color_real}; font-weight:600;">{sign_real}{inf['plusvalia_real_pct']:.1f}% sobre inflación</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                # Gráfico interactivo horizontal comparativo de 3 fases
+                fig_inf = go.Figure()
+                categorias = [
+                    f"1. Compra ({inf['anio_compra']})",
+                    "2. Costo Indexado (Inflación)",
+                    "3. Valor Mercado Hoy"
+                ]
+                valores = [
+                    inf['precio_compra'],
+                    inf['valor_indexado_inflacion'],
+                    res['precio_estimado']
+                ]
+                textos = [f"${v:,.0f} MXN" for v in valores]
+                colores = ["#3b82f6", "#f59e0b", "#10b981"]
+
+                fig_inf.add_trace(go.Bar(
+                    x=valores,
+                    y=categorias,
+                    orientation='h',
+                    marker_color=colores,
+                    text=textos,
+                    textposition='auto',
+                    hoverinfo='x+text',
+                    textfont=dict(size=12, color='white', family='Arial Black')
+                ))
+
+                fig_inf.update_layout(
+                    title=dict(
+                        text=f"Evolución Patrimonial: Compra en {inf['anio_compra']} vs Inflación vs Valor Actual",
+                        font=dict(size=14, color="#1e293b")
+                    ),
+                    xaxis=dict(
+                        title="Pesos Mexicanos (MXN)",
+                        tickformat="$,.0f",
+                        gridcolor="#f1f5f9"
+                    ),
+                    yaxis=dict(autorange="reversed"),
+                    margin=dict(l=10, r=20, t=40, b=30),
+                    height=230,
+                    plot_bgcolor="#ffffff",
+                    paper_bgcolor="#ffffff"
+                )
+                st.plotly_chart(fig_inf, use_container_width=True)
+
+                # Resumen de Tasas Financieras y Diagnóstico
+                bg_card = "#f0fdf4" if inf['supera_inflacion'] else "#fef2f2"
+                bdr_card = "#bbf7d0" if inf['supera_inflacion'] else "#fecaca"
+                t_color = "#166534" if inf['supera_inflacion'] else "#991b1b"
+                sub_t_color = "#15803d" if inf['supera_inflacion'] else "#b91c1c"
+                cagr_r_color = "#059669" if inf['supera_inflacion'] else "#dc2626"
+                cagr_sign = "+" if inf['cagr_real_pct'] >= 0 else ""
+
+                st.markdown(f"""
+                <div style="background:{bg_card}; border:1px solid {bdr_card}; border-radius:10px; padding:12px 18px; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <span style="font-weight:700; color:{t_color}; font-size:0.95rem;">
+                                🛡️ Diagnóstico de Salud Patrimonial: {inf['salud_patrimonial']}
+                            </span>
+                            <div style="font-size:0.83rem; color:{sub_t_color}; margin-top:3px;">
+                                {inf['mensaje_salud']}
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:16px; background:white; padding:6px 14px; border-radius:8px; border:1px solid #e2e8f0; font-size:0.8rem;">
+                            <div><b>CAGR Nominal:</b> <span style="color:#2563eb;">+{inf['cagr_nominal_pct']:.2f}%/año</span></div>
+                            <div><b>Inflación Anual:</b> <span style="color:#d97706;">+{inf['inflacion_anualizada_pct']:.2f}%/año</span></div>
+                            <div><b>CAGR Real:</b> <span style="color:{cagr_r_color}; font-weight:700;">{cagr_sign}{inf['cagr_real_pct']:.2f}%/año</span></div>
+                        </div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
 
             # ==============================================================================
             # BLOQUE: INTEGRACIÓN DE VALORES CATASTRALES OFICIALES (ICEC 2026)

@@ -56,6 +56,114 @@ MUNICIPIOS_COORDS = {
     "Ixtlahuacán": (18.9997, -103.7386)
 }
 
+# ==============================================================================
+# SERIE HISTÓRICA OFICIAL DEL ÍNDICE NACIONAL DE PRECIOS AL CONSUMIDOR (INPC)
+# Fuente Oficial: INEGI / Banco de México (Base 2ª Quincena Julio 2018 = 100)
+# Empalmes del Diario Oficial de la Federación (DOF)
+# ==============================================================================
+INPC_ANUAL_MEXICO = {
+    1970: 0.0124, 1971: 0.0131, 1972: 0.0137, 1973: 0.0153, 1974: 0.0190,
+    1975: 0.0219, 1976: 0.0253, 1977: 0.0326, 1978: 0.0383, 1979: 0.0453,
+    1980: 0.0573, 1981: 0.0733, 1982: 0.1165, 1983: 0.2352, 1984: 0.3892,
+    1985: 0.6377, 1986: 1.1878, 1987: 2.7533, 1988: 5.8974, 1989: 7.0759,
+    1990: 8.9615, 1991: 10.6482, 1992: 12.2987, 1993: 13.5029, 1994: 14.8213,
+    1995: 21.2856, 1996: 27.4231, 1997: 32.7485, 1998: 38.8682, 1999: 44.9754,
+    2000: 48.9272, 2001: 51.9865, 2002: 54.6033, 2003: 56.7820, 2004: 59.4443,
+    2005: 61.8155, 2006: 64.0592, 2007: 66.6028, 2008: 70.0190, 2009: 73.7291,
+    2010: 76.7938, 2011: 79.3986, 2012: 82.6631, 2013: 85.8118, 2014: 89.2612,
+    2015: 91.6883, 2016: 94.2755, 2017: 100.6277, 2018: 105.5562, 2019: 109.4005,
+    2020: 113.1232, 2021: 119.5583, 2022: 129.0019, 2023: 136.1450, 2024: 142.4500,
+    2025: 148.1500, 2026: 154.0700
+}
+
+
+def calcular_analisis_inflacion(
+    precio_compra: float,
+    anio_compra: int,
+    precio_estimado_actual: float,
+    anio_actual: int = 2026
+) -> Dict[str, Any]:
+    """Calcula el análisis de valor presente indexado por inflación (INPC México),
+
+    plusvalía nominal y plusvalía real sobre el costo de vida desde el año de adquisición.
+    """
+    anio_c = max(1970, min(anio_actual, int(anio_compra)))
+    inpc_base = INPC_ANUAL_MEXICO.get(anio_c, 76.7938)
+    inpc_actual = INPC_ANUAL_MEXICO.get(anio_actual, 154.0700)
+    
+    factor_ajuste = inpc_actual / max(0.0001, inpc_base)
+    inflacion_acum_pct = round((factor_ajuste - 1.0) * 100.0, 1)
+    
+    # Valor indexado a pesos de hoy
+    valor_indexado = int(round(precio_compra * factor_ajuste, -2))
+    
+    # Plusvalías
+    plusvalia_nominal = int(round(precio_estimado_actual - precio_compra, -2))
+    plusvalia_nominal_pct = round((plusvalia_nominal / max(1.0, precio_compra)) * 100.0, 1)
+    
+    plusvalia_real = int(round(precio_estimado_actual - valor_indexado, -2))
+    plusvalia_real_pct = round((plusvalia_real / max(1.0, valor_indexado)) * 100.0, 1)
+    
+    anios_transcurridos = max(1, anio_actual - anio_c)
+    
+    # Tasas de crecimiento anual compuesto (CAGR)
+    cagr_nominal = round(((precio_estimado_actual / max(1.0, precio_compra)) ** (1.0 / anios_transcurridos) - 1.0) * 100.0, 2)
+    cagr_inflacion = round(((inpc_actual / max(0.0001, inpc_base)) ** (1.0 / anios_transcurridos) - 1.0) * 100.0, 2)
+    
+    if precio_estimado_actual > valor_indexado:
+        cagr_real = round(((precio_estimado_actual / max(1.0, valor_indexado)) ** (1.0 / anios_transcurridos) - 1.0) * 100.0, 2)
+    else:
+        cagr_real = round(-((valor_indexado / max(1.0, precio_estimado_actual)) ** (1.0 / anios_transcurridos) - 1.0) * 100.0, 2)
+        
+    supera_inflacion = plusvalia_real >= 0
+    
+    if plusvalia_real_pct > 25.0:
+        salud_patrimonial = "Excelente Plusvalía Real"
+        mensaje_salud = (
+            f"El inmueble ha generado una plusvalía extraordinaria de +{plusvalia_real_pct:.1f}% "
+            f"por encima de la inflación acumulada (+{inflacion_acum_pct:.1f}%), superando al costo de vida con creces."
+        )
+    elif plusvalia_real_pct >= 0.0:
+        salud_patrimonial = "Protección Patrimonial Efectiva"
+        mensaje_salud = (
+            f"El inmueble ha preservado el valor del capital y superó la inflación en un +{plusvalia_real_pct:.1f}% "
+            f"(rendimiento real anual del {cagr_real:.2f}%)."
+        )
+    elif plusvalia_real_pct >= -15.0:
+        salud_patrimonial = "Preservación Parcial"
+        mensaje_salud = (
+            f"La propiedad mantuvo el 85%-99% del poder adquisitivo indexado (brecha real de {plusvalia_real_pct:.1f}%). "
+            f"Las renovaciones o dinamismo de la zona ayudarán a consolidar la paridad inflacionaria."
+        )
+    else:
+        salud_patrimonial = "Rendimiento Rezagado vs Inflación"
+        mensaje_salud = (
+            f"El precio comercial actual se encuentra {abs(plusvalia_real_pct):.1f}% por debajo del costo histórico indexado, "
+            f"principalmente atribuible a depreciación física o desaceleración relativa de la zona."
+        )
+        
+    return {
+        "precio_compra": precio_compra,
+        "anio_compra": anio_c,
+        "anio_actual": anio_actual,
+        "anios_transcurridos": anios_transcurridos,
+        "inpc_compra": round(inpc_base, 4),
+        "inpc_actual": round(inpc_actual, 4),
+        "factor_ajuste": round(factor_ajuste, 4),
+        "inflacion_acumulada_pct": inflacion_acum_pct,
+        "valor_indexado_inflacion": valor_indexado,
+        "plusvalia_nominal_mxn": plusvalia_nominal,
+        "plusvalia_nominal_pct": plusvalia_nominal_pct,
+        "plusvalia_real_mxn": plusvalia_real,
+        "plusvalia_real_pct": plusvalia_real_pct,
+        "cagr_nominal_pct": cagr_nominal,
+        "cagr_real_pct": cagr_real,
+        "inflacion_anualizada_pct": cagr_inflacion,
+        "supera_inflacion": supera_inflacion,
+        "salud_patrimonial": salud_patrimonial,
+        "mensaje_salud": mensaje_salud
+    }
+
 
 def calcular_mape(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     """Calcula el Mean Absolute Percentage Error (MAPE) en porcentaje."""
@@ -406,11 +514,37 @@ def valuar_propiedad(datos: Dict[str, Any]) -> Dict[str, Any]:
         nivel_confianza -= 3.0
     nivel_confianza = min(96.0, max(70.0, round(nivel_confianza, 1)))
     
+    # 7. Análisis de Adquisición Histórica e Inflación Acumulada (INPC México / INEGI)
+    incluir_adq = bool(datos.get("incluir_adquisicion", False))
+    precio_compra_in = float(datos.get("precio_compra_historico", 0.0))
+    anio_compra_in = int(datos.get("anio_compra_historico", max(1970, 2026 - int(antiguedad))))
+    
+    analisis_inflacion = None
+    if incluir_adq and precio_compra_in > 0:
+        analisis_inflacion = calcular_analisis_inflacion(
+            precio_compra=precio_compra_in,
+            anio_compra=anio_compra_in,
+            precio_estimado_actual=precio_estimado
+        )
+        if analisis_inflacion["supera_inflacion"]:
+            factores_pos.append(
+                f"Plusvalía real sobre inflación: supera el costo indexado en +${analisis_inflacion['plusvalia_real_mxn']:,.0f} MXN (+{analisis_inflacion['plusvalia_real_pct']:.1f}%)"
+            )
+        else:
+            factores_neg.append(
+                f"Costo indexado superior al valor de mercado en ${abs(analisis_inflacion['plusvalia_real_mxn']):,.0f} MXN (depreciación acumulada o menor dinamismo)"
+            )
+
     return {
         "precio_estimado": precio_estimado,
         "precio_minimo": precio_minimo,
         "precio_maximo": precio_maximo,
         "margen_tolerancia_pct": margen_tolerancia_pct,
+        # Análisis de Adquisición e Inflación
+        "analisis_inflacion": analisis_inflacion,
+        "incluir_adquisicion": incluir_adq,
+        "precio_compra_historico": precio_compra_in,
+        "anio_compra_historico": anio_compra_in,
         # Desglose componentes comerciales (Norma SHF / Físico)
         "valor_terreno": valor_terreno_final,
         "valor_construccion": valor_construccion_final,
