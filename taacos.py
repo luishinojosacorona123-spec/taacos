@@ -966,6 +966,16 @@ def render_rentmetrics_app():
             st.caption(f"Verificación programática reproducible de los 5 tipos de error (Bitácora Diaria: `{r_cnt_1:,}` registros en raw/ → `{c_cnt_1:,}` en clean/):")
 
             # Gráfica ejecutiva interactiva que sustituye la tabla con muchos datos
+            err_labels = [
+                "1. Faltantes (NaN)",
+                "2. Duplicados",
+                "3. Formato Texto",
+                "4. Lógicos / Negativos",
+                "5. Atípicos (Outliers 999)"
+            ]
+            err_counts = [40, 30, 25, 16, 10]
+            err_colors = ["#d97706", "#2563eb", "#7c3aed", "#e11d48", "#ea580c"]
+
             fig_aud_1 = go.Figure(go.Bar(
                 x=err_counts,
                 y=err_labels,
@@ -2596,7 +2606,6 @@ def render_rentmetrics_app():
             f"y Consolidado Mensual ({len(df_raw)} registros limpios):"
         )
 
-        fig_aud_tab6, ax_aud_tab6 = plt.subplots(figsize=(8.5, 3.2))
         err_labels = [
             "1. Faltantes (NaN)",
             "2. Duplicados",
@@ -2606,24 +2615,24 @@ def render_rentmetrics_app():
         ]
         err_counts = [40, 30, 25, 16, 10]
         err_colors = ["#d97706", "#2563eb", "#7c3aed", "#e11d48", "#ea580c"]
-        bars_tab6 = ax_aud_tab6.barh(err_labels, err_counts, color=err_colors, height=0.55, alpha=0.9)
-        ax_aud_tab6.invert_yaxis()
-        for b in bars_tab6:
-            w = b.get_width()
-            ax_aud_tab6.text(
-                w + 1.2,
-                b.get_y() + b.get_height() / 2,
-                f"{int(w)} corregidos (100% saneado)",
-                va='center',
-                fontsize=8.3,
-                fontweight='bold',
-                color='#0f172a'
-            )
-        sns.despine(ax=ax_aud_tab6, left=True)
-        ax_aud_tab6.set_xlabel("Registros Afectados en raw/ y Saneados en clean/", fontsize=8.8)
-        ax_aud_tab6.set_xlim(0, 58)
-        ax_aud_tab6.set_title(f"Balance de Calidad de Datos ({total_raw_d:,} raw → {total_clean_d:,} clean)", fontsize=9.5, fontweight='bold')
-        plt.tight_layout()
+
+        fig_aud_tab6 = go.Figure(go.Bar(
+            x=err_counts,
+            y=err_labels,
+            orientation='h',
+            marker_color=err_colors,
+            text=[f"{c} corregidos (100% saneado)" for c in err_counts],
+            textposition='outside',
+            hovertemplate="<b>%{y}</b><br>Registros Saneados: <b>%{x}</b><extra></extra>"
+        ))
+        fig_aud_tab6.update_layout(
+            title=dict(text=f"<b>Balance de Calidad de Datos</b> ({total_raw_d:,} raw → {total_clean_d:,} clean)", font=dict(size=12, color="#0f172a")),
+            height=260,
+            margin=dict(l=20, r=130, t=35, b=25),
+            xaxis=dict(title="Registros Afectados en raw/ y Saneados en clean/", gridcolor="#f1f5f9"),
+            yaxis=dict(autorange="reversed"),
+            plot_bgcolor="#ffffff", paper_bgcolor="#ffffff"
+        )
         render_fig_inline(fig_aud_tab6)
 
         with st.expander("Ver tabla de reglas programáticas aplicadas en worker de limpieza"):
