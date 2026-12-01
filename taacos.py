@@ -1104,6 +1104,7 @@ def render_rentmetrics_app():
             )
 
             if not df_rentas.empty:
+                colores_bar = [PALETA_CATEGORIAS.get(cat, '#0d9488') for cat in df_rentas['categoria']]
                 fig_bar = go.Figure(go.Bar(
                     x=df_rentas['renta_mensual'],
                     y=df_rentas['propiedad'],
@@ -1746,40 +1747,6 @@ def render_rentmetrics_app():
 
             col_reg_plot, col_res_plot = st.columns(2)
             with col_reg_plot:
-                fig_reg, ax_reg = plt.subplots(figsize=(7.2, 4.4))
-                ax_reg.scatter(
-                    df_reg['valor_propiedad'],
-                    df_reg['renta_mensual'],
-                    color='#2563eb',
-                    s=80,
-                    alpha=0.85,
-                    edgecolor='#1e3a8a',
-                    label='Activos Reales (Observaciones)'
-                )
-                # Linea de regresion
-                x_vals = np.linspace(df_reg['valor_propiedad'].min() * 0.9, df_reg['valor_propiedad'].max() * 1.05, 100)
-                y_vals = comp_ols["modelo_numpy"].predict(x_vals.reshape(-1, 1))
-                ax_reg.plot(x_vals, y_vals, color='#e11d48', lw=2.2, label='Recta de Regresión OLS')
-
-                # Etiquetas en puntos destacados (evitando saturación visual)
-                df_reg_sorted = df_reg.sort_values('valor_propiedad', ascending=False)
-                top_asset = df_reg_sorted.iloc[0]
-                mid_asset = df_reg_sorted.iloc[len(df_reg_sorted) // 2]
-                low_asset = df_reg_sorted.iloc[-1]
-
-                for r, pos_y in [(top_asset, 8), (mid_asset, 8), (low_asset, -18)]:
-                    ax_reg.annotate(
-                        r['propiedad'],
-                        (r['valor_propiedad'], r['renta_mensual']),
-                        textcoords="offset points",
-                        xytext=(0, pos_y),
-                        ha='center',
-                        fontsize=7.8,
-                        fontweight='bold',
-                        color='#0f172a',
-                        bbox=dict(boxstyle="round,pad=0.2", fc="#f8fafc", ec="#cbd5e1", lw=0.7),
-                    )
-
                 fig_reg = go.Figure()
                 fig_reg.add_trace(go.Scatter(
                     x=df_reg["valor_propiedad"],
@@ -1791,10 +1758,10 @@ def render_rentmetrics_app():
                     hovertemplate="<b>%{text}</b><br>Valor Comercial: $%{x:,.0f} MXN<br>Renta Mensual: $%{y:,.0f} MXN<extra></extra>"
                 ))
                 fig_reg.add_trace(go.Scatter(
-                    x=df_reg["valor_propiedad"],
-                    y=comp_ols["y_pred"],
+                    x=np.sort(df_reg["valor_propiedad"].values),
+                    y=np.asarray(comp_ols["y_pred"]).ravel()[np.argsort(df_reg["valor_propiedad"].values)],
                     mode="lines",
-                    name=f"Ajuste OLS (R² = {comp_ols['r2']:.3f})",
+                    name=f"Ajuste OLS (R² = {comp_ols['metricas_numpy'].get('R2', 0.0):.3f})",
                     line=dict(color="#e11d48", width=2.5, dash="dash"),
                     hovertemplate="Valor: $%{x:,.0f} MXN<br>Renta Estimada OLS: $%{y:,.0f} MXN<extra></extra>"
                 ))
