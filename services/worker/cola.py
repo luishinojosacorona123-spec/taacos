@@ -239,11 +239,10 @@ def get_queue() -> MessageQueue:
     """Fabrica que retorna la instancia de cola configurada en el entorno."""
     sqs_url = os.getenv("AWS_SQS_QUEUE_URL", "").strip()
     dlq_url = os.getenv("AWS_SQS_DLQ_URL", "").strip()
-    aws_key = os.getenv("AWS_ACCESS_KEY_ID", "").strip()
-
-    if sqs_url and aws_key and aws_key != "TU_ACCESS_KEY_IAM_AQUI":
-        try:
-            return AWSSQSQueue(queue_url=sqs_url, dlq_url=dlq_url, region=os.getenv("AWS_DEFAULT_REGION", "us-east-1"))
-        except Exception:
-            pass
+    if sqs_url:
+        return AWSSQSQueue(
+            queue_url=sqs_url,
+            dlq_url=dlq_url,
+            region=os.getenv("AWS_DEFAULT_REGION", "us-east-1"),
+        )
     return LocalDiskQueue()

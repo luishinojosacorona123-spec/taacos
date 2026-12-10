@@ -37,6 +37,7 @@ services:
       - "8001:8001"
     environment:
       - PORT=8001
+      - MODELOS_ACTUALIZAR_BITACORA=1
       - ENVIRONMENT=production
     volumes:
       - ./models:/app/models

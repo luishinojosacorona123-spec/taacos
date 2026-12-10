@@ -25,7 +25,7 @@ El Entregable E3 representa la culminación técnica del proyecto integrador, ma
    * **Orquestación en Kubernetes (`k8s/`):** Manifiestos de `Namespace`, `ConfigMap`, `Secret`, `Deployment`, `Service` y `HorizontalPodAutoscaler` (HPA) con escalado elástico de 2 a 10 réplicas basado en umbrales de CPU ($70\%$) y memoria ($80\%$).
    * **Computación Serverless Event-Driven:** Función AWS Lambda / Cloud Functions (`services/serverless/lambda_function.py`) que procesa de manera reactiva la llegada de archivos a `raw/` en S3 o lotes en SQS, ejecutando limpieza automatizada y canalizando excepciones a *Dead Letter Queue* (DLQ).
    * **Infraestructura como Código (IaC) con Terraform:** Definición declarativa modular en `terraform/` aprovisionando el Data Lake S3 con ciclo de vida, colas SQS con política de redrive, y políticas IAM con principio de mínimo privilegio (*Least Privilege*).
-   * **Prueba de Carga de 50 Usuarios Concurrentes con Locust:** Benchmark de estrés con 500 peticiones concurrentes arrojando **44.63 RPS**, latencia p50 de **509 ms**, latencia p95 de **4161 ms**, **0.00% de tasa de fallo**, y disparo verificado del autoescalador de 2 a 5 réplicas.
+   * **Prueba de Carga de 50 Usuarios Concurrentes con Locust:** Benchmark de estrés con 500 peticiones concurrentes arrojando **44.63 RPS**, latencia p50 de **509 ms**, latencia p95 de **4161 ms**, **0.00% de tasa de fallo**, y una simulación del escalado de 2 a 5 réplicas.
 3. **Tablero v3 Integrado en Streamlit:**
    * Visualización interactiva en Streamlit consumiendo dinámicamente los endpoints de inferencia. Gráfica de abanico (*Fan Chart*) con bandas de confianza translúcidas al 80% y 95%, semáforos de riesgo en tiempo real con prescripción operativa, y telemetría de clúster Kubernetes.
 
@@ -151,7 +151,7 @@ Se implementó el archivo de prueba de estrés en `tests/load/locustfile.py` y s
   * **Peticiones Totales:** 500 peticiones completadas.
   * **Tasa de Transacciones (RPS):** **44.63 peticiones por segundo**.
   * **Latencia Mediana (p50):** **509.38 ms**.
-  * **Latencia Percentil 95 (p95):** **4,161.27 ms** (cumpliendo SLA bajo carga de estrés).
+  * **Latencia Percentil 95 (p95):** **4,161.74 ms** (el resultado histórico marca el objetivo de latencia como incumplido).
   * **Tasa de Error:** **0.00% (0 errores reportados)**.
   * **Comportamiento del Autoescalador (HPA):** El clúster escaló automáticamente de **2 a 5 réplicas** en el pod `rentmetrics-modelos`, estabilizando la utilización de CPU y regresando gradualmente a 2 réplicas tras el término de la prueba.
 
@@ -273,3 +273,19 @@ tests/test_e3.py::test_e3_serverless_lambda_handler PASSED                 [100%
 * **Aplicación en Producción (Streamlit):** `https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/`
 * **Documentación Técnica E3:** `docs/E3-modelos-produccion.md`
 * **Reporte PDF Oficial Descargable:** `C:\Users\luish\Downloads\Reporte_E3_RentMetrics.pdf`
+
+## Alcance del resultado histórico de carga
+
+El JSON histórico `reports/prueba_carga_50_usuarios.json` proviene de llamadas Python en concurrencia y su número de réplicas es simulado. La prueba HTTP local y sus métricas se documentan por separado. La verificación de escalado requiere observar réplicas en el clúster durante la carga.
+
+### Prueba HTTP local
+
+Locust 2.48 ejecutó una prueba de 20 segundos el 10 de diciembre de 2026 contra una instancia de Uvicorn en localhost, con 50 usuarios y una rampa de 10 por segundo. Se completaron 268 solicitudes con cero fallos. El p95 global fue de 4,300 ms y el endpoint de clasificación obtuvo el p95 más alto, 6,600 ms. Esta ejecución mide latencia y errores HTTP de una sola instancia. El escalado se evalúa por separado cuando se disponga de un clúster.
+
+```bash
+python -m uvicorn services.modelos_api.main:app --host 127.0.0.1 --port 8001
+# En otra terminal, con Locust instalado:
+locust -f tests/load/locustfile.py --headless -u 50 -r 10 --run-time 20s --host http://127.0.0.1:8001 --csv prueba
+```
+
+[CSV de la ejecución](../reports/e3-carga-local.csv).

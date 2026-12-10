@@ -28,6 +28,7 @@ RUN groupadd -g 1001 appgroup && \
 COPY --from=builder /root/.local /home/appuser/.local
 
 # Copiar codigo fuente del microservicio
+COPY services/proteccion_api.py ./services/proteccion_api.py
 COPY services/ingesta ./services/ingesta
 COPY services/worker ./services/worker
 COPY raw ./raw

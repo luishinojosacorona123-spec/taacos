@@ -7,11 +7,15 @@ import os
 import sys
 import uuid
 import datetime
+import math
+from functools import lru_cache
+
+import boto3
 import pandas as pd
 from typing import List, Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 # Asegurar importacion relativa de modulos hermanos
@@ -25,6 +29,8 @@ from services.ingesta.database import (
 )
 from services.worker.cola import get_queue
 from services.worker.worker import procesar_un_ciclo_worker
+
+from services.proteccion_api import proteger_api
 
 app = FastAPI(
     title="RentMetrics Ingestion API",
@@ -42,6 +48,8 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+proteger_api(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -71,9 +79,32 @@ class VentaItem(BaseModel):
     total: Optional[float] = Field(None, description="Importe total (si se omite, se calcula automaticamente)")
 
 
+    @model_validator(mode="after")
+    def validar_operacion(self):
+        esperado = self.unidades * self.precio_unitario
+        if not math.isfinite(esperado):
+            raise ValueError("La multiplicación de unidades por precio debe ser finita.")
+        if self.total is not None and not math.isclose(self.total, esperado, rel_tol=0, abs_tol=0.01):
+            raise ValueError("El total debe coincidir con unidades por precio.")
+        return self
+
+
 class VentasBatchRequest(BaseModel):
     origen: Optional[str] = Field("API_REST", description="Identificador del canal de origen")
     operaciones: List[VentaItem] = Field(..., min_items=1, description="Lista de transacciones diarias")
+
+
+@lru_cache(maxsize=1)
+def cliente_s3():
+    return boto3.client("s3")
+
+
+def guardar_en_data_lake(ruta: str, clave: str) -> dict:
+    bucket = os.getenv("AWS_S3_BUCKET")
+    if not bucket:
+        return {}
+    cliente_s3().upload_file(ruta, bucket, clave, ExtraArgs={"ContentType": "text/csv"})
+    return {"bucket": bucket}
 
 
 class IngestaResponse(BaseModel):
@@ -179,6 +210,8 @@ def recibir_ventas_json(request: VentasBatchRequest, db: Session = Depends(get_d
     os.makedirs(os.path.dirname(raw_path), exist_ok=True)
     df.to_csv(raw_path, index=False)
 
+    destino = guardar_en_data_lake(raw_path, f"raw/{raw_filename}")
+
     # Registro en log de base de datos
     log_entry = IngestaLogModel(
         batch_id=batch_id,
@@ -195,6 +228,7 @@ def recibir_ventas_json(request: VentasBatchRequest, db: Session = Depends(get_d
     queue = get_queue()
     payload = {
         "event": "NEW_RAW_FILE",
+        **destino,
         "batch_id": batch_id,
         "raw_file": f"raw/{raw_filename}",
         "total_registros": len(df),
@@ -243,9 +277,16 @@ async def upload_csv_file(file: UploadFile = File(...), db: Session = Depends(ge
         with open(raw_path, "wb") as f:
             f.write(contents)
 
-        # Validacion preliminar de cabeceras
         df_preview = pd.read_csv(raw_path)
-        total_filas = len(df_preview)
+        if df_preview.empty:
+            raise ValueError("El CSV debe contener al menos una operación.")
+        filas = df_preview.astype(object).where(pd.notna(df_preview), None).to_dict("records")
+        for numero, fila in enumerate(filas, start=2):
+            try:
+                VentaItem.model_validate(fila)
+            except ValueError as error:
+                raise ValueError(f"Operación no válida en la fila {numero}.") from error
+        total_filas = len(filas)
 
     except Exception as e:
         if os.path.exists(raw_path):
@@ -254,6 +295,8 @@ async def upload_csv_file(file: UploadFile = File(...), db: Session = Depends(ge
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Error al analizar el archivo CSV: {str(e)}"
         )
+
+    destino = guardar_en_data_lake(raw_path, f"raw/{raw_filename}")
 
     # Registrar en base de datos
     log_entry = IngestaLogModel(
@@ -271,6 +314,7 @@ async def upload_csv_file(file: UploadFile = File(...), db: Session = Depends(ge
     queue = get_queue()
     payload = {
         "event": "NEW_RAW_FILE",
+        **destino,
         "batch_id": batch_id,
         "raw_file": f"raw/{raw_filename}",
         "total_registros": total_filas,

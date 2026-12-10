@@ -20,6 +20,13 @@ NOMBRES_CANONICOS = {
 def limpiar_bitacora_diaria(raw_path: str = RAW_DIARIO_PATH, clean_path: str = CLEAN_DIARIO_PATH):
     """Devuelve (df_limpio, reporte). El total original no se altera: se usa para recuperar unidades."""
     df = pd.read_csv(raw_path)
+    for columna, valor in (("categoria", "Casas"), ("ubicacion", "Colima")):
+        if columna not in df:
+            df[columna] = valor
+        else:
+            df[columna] = df[columna].fillna(valor)
+    if "total" not in df:
+        df["total"] = df["unidades"] * df["precio_unitario"]
     n_raw = len(df)
 
     # Faltantes, negativos y atipicos se cuentan ANTES de corregirlos

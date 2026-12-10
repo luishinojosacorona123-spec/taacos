@@ -8,6 +8,7 @@ import sys
 import time
 import json
 import logging
+from tempfile import NamedTemporaryFile
 from typing import Dict, Any
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -73,20 +74,25 @@ def procesar_un_ciclo_worker(max_messages: int = 10) -> Dict[str, Any]:
                     clean_dest = os.path.join(BASE_DIR, "clean", f"{os.path.splitext(os.path.basename(raw_full_path))[0]}_clean.csv")
                     df_limpio, reporte = limpiar_bitacora_diaria(raw_path=raw_full_path, clean_path=clean_dest)
                     # Integrar / anexar al consolidado maestro sin duplicar
+                    df_unido = df_limpio
                     if os.path.exists(master_clean):
-                        df_master = pd.read_csv(master_clean)
-                        df_unido = pd.concat([df_master, df_limpio], ignore_index=True)
+                        df_unido = pd.concat([pd.read_csv(master_clean), df_limpio], ignore_index=True)
                         df_unido = df_unido.drop_duplicates(subset=["fecha", "producto"], keep="last")
-                        df_unido.to_csv(master_clean, index=False)
+                    with NamedTemporaryFile(dir=os.path.dirname(master_clean), delete=False) as temporal:
+                        ruta_temporal = temporal.name
+                    try:
+                        df_unido.to_csv(ruta_temporal, index=False)
+                        os.replace(ruta_temporal, master_clean)
+                    finally:
+                        if os.path.exists(ruta_temporal):
+                            os.remove(ruta_temporal)
                 else:
                     clean_dest = master_clean
                     df_limpio, reporte = limpiar_bitacora_diaria(raw_path=raw_full_path, clean_path=clean_dest)
 
                 # 2. Persistir en la base de datos relacional (operaciones_diarias)
                 nuevos_modelos = []
-                # Tomar los registros relevantes para insertar/actualizar
-                sample_df = df_limpio.tail(100) if len(df_limpio) > 100 else df_limpio
-                for _, row in sample_df.iterrows():
+                for _, row in df_limpio.iterrows():
                     m = OperacionDiariaModel(
                         fecha=pd.to_datetime(row["fecha"]).date(),
                         producto=str(row["producto"]),
@@ -100,6 +106,9 @@ def procesar_un_ciclo_worker(max_messages: int = 10) -> Dict[str, Any]:
                     )
                     nuevos_modelos.append(m)
 
+                db.query(OperacionDiariaModel).filter(
+                    OperacionDiariaModel.ingesta_id == batch_id
+                ).delete(synchronize_session=False)
                 db.bulk_save_objects(nuevos_modelos)
                 db.commit()
 
@@ -118,6 +127,7 @@ def procesar_un_ciclo_worker(max_messages: int = 10) -> Dict[str, Any]:
                 logger.info(f"Lote {batch_id} procesado con exito: {len(df_limpio):,} registros limpios.")
 
             except Exception as ex:
+                db.rollback()
                 err_str = str(ex)
                 logger.exception(f"Error procesando lote {batch_id}: {err_str}")
                 if attempts >= 3:

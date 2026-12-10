@@ -22,6 +22,8 @@ if BASE_DIR not in sys.path:
 from services.modelos.arima_forecaster import generar_pronostico, entrenar_y_guardar_sarima
 from services.modelos.clasificador_riesgo import clasificar_arrendatario, entrenar_y_comparar_clasificadores
 
+from services.proteccion_api import proteger_api
+
 app = FastAPI(
     title="RentMetrics · API de Modelos Predictivos (E3)",
     description="Servicio en la nube para inferencia en produccion: Pronostico SARIMA(1,1,1)x(1,0,1,7) y Clasificador de Riesgo de Inquilinos.",
@@ -29,6 +31,8 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+proteger_api(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -144,7 +148,10 @@ def obtener_pronostico(
     Utiliza el modelo optimizado SARIMA(1,1,1)x(1,0,1,7).
     """
     try:
-        res = generar_pronostico(horizonte_dias=horizonte_dias)
+        res = generar_pronostico(
+            horizonte_dias=horizonte_dias,
+            actualizar_desde_bitacora=os.getenv("MODELOS_ACTUALIZAR_BITACORA") == "1",
+        )
         return PronosticoResponse(**res)
     except Exception as ex:
         raise HTTPException(

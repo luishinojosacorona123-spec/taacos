@@ -21,3 +21,11 @@ variable "bucket_name" {
   type        = string
   default     = "rentmetrics-datalake-prod-2026"
 }
+
+
+variable "datalake_kms_key_arn" {
+  description = "ARN de una llave KMS simétrica existente en la región del data lake."
+  type        = string
+  default     = null
+  nullable    = true
+}

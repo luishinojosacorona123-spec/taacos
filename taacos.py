@@ -8,6 +8,7 @@ import datetime
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import requests
 import seaborn as sns
 import streamlit as st
 import plotly.express as px
@@ -174,6 +175,19 @@ plt.rcParams.update({
 # 1. ARQUITECTURA DE ALMACENAMIENTO DE OBJETOS EN LA NUBE (AWS S3 / CLOUD)
 # ==============================================================================
 
+MODELOS_API_URL = os.getenv("MODELOS_API_URL", "").rstrip("/")
+
+
+def consultar_modelos(metodo, ruta, **kwargs):
+    token = os.getenv("RENTMETRICS_API_TOKEN")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    response = requests.request(
+        metodo, f"{MODELOS_API_URL}/api/v1/{ruta}", headers=headers, timeout=15, **kwargs
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 AWS_S3_BUCKET = os.getenv('AWS_S3_BUCKET', '')
 AWS_S3_CLEAN_KEY = os.getenv('AWS_S3_CLEAN_KEY', 'clean/portafolio_inmuebles_clean.csv')
 AWS_S3_RAW_KEY = os.getenv('AWS_S3_RAW_KEY', 'raw/portafolio_inmuebles_raw.csv')
@@ -263,7 +277,7 @@ def load_portfolio_data(clean_url: str = DEFAULT_CLEAN_CLOUD_URL, local_path: st
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def load_daily_portfolio_data(daily_url: str = DEFAULT_DAILY_CLEAN_CLOUD_URL, local_daily_path: str = LOCAL_DAILY_CLEAN_PATH):
+def load_daily_portfolio_data(daily_url: str = DEFAULT_DAILY_CLEAN_CLOUD_URL, local_daily_path: str = LOCAL_DAILY_CLEAN_PATH, version_local: int = 0):
     """Carga la bitácora operativa diaria (>5,000 registros, 15 meses) desde clean/ para variación semanal y FFT diaria."""
     df_d = None
     if os.path.exists(local_daily_path):
@@ -739,7 +753,8 @@ def render_rentmetrics_app():
     # Carga de datasets (consolidado mensual + bitácora diaria de >5,000 registros)
     try:
         df_raw, data_source = load_portfolio_data()
-        df_daily = load_daily_portfolio_data()
+        version_local = os.stat(LOCAL_DAILY_CLEAN_PATH).st_mtime_ns if os.path.isfile(LOCAL_DAILY_CLEAN_PATH) else 0
+        df_daily = load_daily_portfolio_data(version_local=version_local)
     except Exception as e:
         st.error(f"Error al cargar los datos del portafolio: {e}")
         st.stop()
@@ -1830,7 +1845,12 @@ def render_rentmetrics_app():
             st.caption(f"Estimando flujo proyectado para los próximos **{dias_pronostico} días** calendario a partir del modelo entrenado y versionado en `models/sarima_model.pkl`.")
 
         try:
-            datos_pronostico = generar_pronostico(horizonte_dias=dias_pronostico)
+            if MODELOS_API_URL:
+                datos_pronostico = consultar_modelos(
+                    "GET", "pronostico", params={"horizonte_dias": dias_pronostico}
+                )
+            else:
+                datos_pronostico = generar_pronostico(horizonte_dias=dias_pronostico)
             df_pred = pd.DataFrame(datos_pronostico["predicciones"])
             df_pred["fecha_dt"] = pd.to_datetime(df_pred["fecha"])
 
@@ -1999,14 +2019,18 @@ def render_rentmetrics_app():
                     btn_clasificar = st.form_submit_button("Evaluar Riesgo de Arrendatario", type="primary")
 
                 if btn_clasificar:
-                    pred_eval = _clasificar_arrendatario_robusto(
+                    perfil = dict(
                         dias_mora=sim_mora,
                         ratio_gasto_canon=sim_ratio,
                         variacion_flujo_pct=sim_variacion,
                         fraccionamiento_pagos=sim_abonos,
                         meses_contrato=sim_meses,
-                        canon_mensual=sim_canon
+                        canon_mensual=sim_canon,
                     )
+                    if MODELOS_API_URL:
+                        pred_eval = consultar_modelos("POST", "clasificar", json=perfil)
+                    else:
+                        pred_eval = _clasificar_arrendatario_robusto(**perfil)
                     st.markdown(
                         f"""
                         <div style="background:#ffffff; border:2px solid {pred_eval['color_semaforo']}; border-radius:10px; padding:1rem; margin-top:0.5rem;">
@@ -2058,7 +2082,7 @@ def render_rentmetrics_app():
                 """
                 El microservicio productivo [`services/modelos_api/main.py`](services/modelos_api/main.py) expone los modelos predictivos bajo el estándar OpenAPI / Swagger:
 
-                * **`GET /api/v1/pronostico?dias=14`**:  
+                * **`GET /api/v1/pronostico?horizonte_dias=14`**:
                   Genera la proyección estacional SARIMA$(1, 1, 1) \times (1, 0, 1)_7$ con bandas de confianza del 80% y 95%, métricas de evaluación histórica (RMSE: $428 MXN, MAPE: 6.8%) y desglose día por día.
                 * **`POST /api/v1/clasificar`**:  
                   Recibe payload JSON del inquilino (`dias_mora`, `ratio_gasto_canon`, `variacion_flujo_pct`, etc.) y devuelve el nivel de riesgo (`BAJO`, `MEDIO`, `ALTO / CRÍTICO`), probabilidad porcentual y recomendación operativa inmediata.

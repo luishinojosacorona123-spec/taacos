@@ -26,8 +26,10 @@ RUN groupadd -g 1001 appgroup && \
 COPY --from=builder /root/.local /home/appuser/.local
 
 # Copiar codigo fuente y modelos entrenados
+COPY services/proteccion_api.py ./services/proteccion_api.py
 COPY services/modelos ./services/modelos
 COPY services/modelos_api ./services/modelos_api
+COPY services/colima ./services/colima
 COPY clean ./clean
 COPY models ./models
 

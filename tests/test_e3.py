@@ -8,6 +8,8 @@ import os
 import sys
 import json
 import pickle
+import shutil
+from unittest.mock import Mock
 import numpy as np
 import pandas as pd
 import pytest
@@ -147,8 +149,17 @@ def test_e3_modelos_api_endpoints():
     assert "justificacion_metrica_recall" in res_comp
 
 
-def test_e3_serverless_lambda_handler():
+def test_e3_serverless_lambda_handler(monkeypatch, tmp_path):
     """Valida la ejecucion de la funcion serverless ante eventos S3 y SQS."""
+    monkeypatch.delenv("AWS_S3_BUCKET", raising=False)
+    fake_s3 = Mock()
+    fixture = os.path.join(BASE_DIR, "raw", "bitacora_diaria_portafolio_raw.csv")
+    fake_s3.download_file.side_effect = lambda bucket, key, path: shutil.copyfile(fixture, path)
+    monkeypatch.setattr("services.serverless.lambda_function.cliente_s3", lambda: fake_s3)
+    monkeypatch.setattr("services.serverless.lambda_function.BASE_DIR", str(tmp_path))
+    (tmp_path / "raw").mkdir()
+    shutil.copyfile(fixture, tmp_path / "raw" / "bitacora_diaria_portafolio_raw.csv")
+
     # Evento tipo S3 Put
     evento_s3 = {
         "Records": [
@@ -167,13 +178,18 @@ def test_e3_serverless_lambda_handler():
     assert res_s3["status"] == "SUCCESS"
     assert res_s3["lotes_procesados"] == 1
 
+    bucket, key, _ = fake_s3.download_file.call_args.args
+    assert (bucket, key) == ("rentmetrics-datalake-test", "raw/inmuebles_rentmetrics_e3.csv")
+    _, bucket, key = fake_s3.upload_file.call_args.args
+    assert (bucket, key) == ("rentmetrics-datalake-test", "clean/inmuebles_rentmetrics_e3_clean.csv")
+
     # Evento tipo SQS
     evento_sqs = {
         "Records": [
             {
                 "eventSource": "aws:sqs",
                 "messageId": "msg-unit-test-1234",
-                "body": json.dumps({"lote_id": "LOTE-UNIT-01", "registros": 50})
+                "body": json.dumps({"batch_id": "LOTE-UNIT-01", "raw_file": "raw/bitacora_diaria_portafolio_raw.csv"})
             }
         ]
     }
@@ -181,3 +197,16 @@ def test_e3_serverless_lambda_handler():
     assert res_sqs["statusCode"] == 200
     assert res_sqs["status"] == "SUCCESS"
     assert res_sqs["lotes_procesados"] == 1
+
+
+def test_e3_serverless_reintenta_mensaje_sqs_fallido(monkeypatch):
+    fake_s3 = Mock()
+    fake_s3.download_file.side_effect = OSError("Acceso temporalmente interrumpido")
+    monkeypatch.setattr("services.serverless.lambda_function.cliente_s3", lambda: fake_s3)
+
+    resultado = lambda_handler({"Records": [{
+        "messageId": "reintentar",
+        "body": json.dumps({"bucket": "rentmetrics-test", "raw_file": "raw/lote.csv"}),
+    }]})
+    assert resultado["batchItemFailures"] == [{"itemIdentifier": "reintentar"}]
+    fake_s3.upload_file.assert_not_called()

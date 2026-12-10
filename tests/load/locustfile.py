@@ -1,9 +1,8 @@
 """Escenario de Prueba de Carga para 50 Usuarios Simultaneos con Locust (Entregable E3).
-Simula el trafico productivo de RentMetrics:
-- 40% Inferencia de pronostico de demanda (SARIMA /api/v1/pronostico)
-- 30% Evaluacion de riesgo de morosidad (Clasificador /api/v1/clasificar)
-- 20% Ingesta de lotes de ventas (/api/v1/ventas)
-- 10% Monitoreo de salud del servicio (/health)
+Ejercita la API de modelos con pesos relativos 4:3:1:
+- Pronóstico de ingresos (GET /api/v1/pronostico)
+- Clasificación de riesgo de morosidad (POST /api/v1/clasificar)
+- Salud del servicio (GET /health)
 
 Comando para ejecucion headless en terminal:
   locust -f tests/load/locustfile.py --headless -u 50 -r 10 --run-time 1m --host http://localhost:8001

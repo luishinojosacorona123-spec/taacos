@@ -10,6 +10,12 @@ import os
 import sys
 import json
 import logging
+from functools import lru_cache
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+from urllib.parse import unquote_plus
+
+import boto3
 from typing import Dict, Any
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -29,40 +35,50 @@ def lambda_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     Firma compatible: handler(event, context).
     """
     logger.info("Iniciando ejecucion de Serverless Worker...")
-    logger.info(f"Evento recibido: {json.dumps(event, default=str)}")
 
     resultados = []
     errores = []
+    fallos_sqs = []
+    fallo_s3 = False
 
     try:
         # 1. Caso A: Disparo por Evento SQS (event['Records'] con clave 'body')
-        if "Records" in event and "body" in event["Records"][0]:
+        if event.get("Records") and "body" in event["Records"][0]:
             for record in event["Records"]:
                 try:
                     payload = json.loads(record["body"])
                     raw_file = payload.get("raw_file") or payload.get("archivo_raw", "")
+                    if not raw_file:
+                        raise ValueError("El mensaje debe indicar la clave del archivo de entrada.")
                     batch_id = payload.get("batch_id", "serverless_sqs_batch")
                     
-                    res_limpieza = _procesar_archivo_raw(raw_file, batch_id)
+                    bucket = payload.get("bucket") or os.getenv("AWS_S3_BUCKET")
+                    if bucket:
+                        res_limpieza = _procesar_objeto(bucket, raw_file, batch_id)
+                    else:
+                        res_limpieza = _procesar_archivo_raw(raw_file, batch_id)
                     resultados.append(res_limpieza)
                 except Exception as ex:
                     logger.error(f"Fallo procesando mensaje SQS en serverless: {ex}")
                     errores.append(str(ex))
+                    if record.get("messageId"):
+                        fallos_sqs.append({"itemIdentifier": record["messageId"]})
 
         # 2. Caso B: Disparo por Evento S3 ObjectCreated (event['Records'] con clave 's3')
-        elif "Records" in event and "s3" in event["Records"][0]:
+        elif event.get("Records") and "s3" in event["Records"][0]:
             for record in event["Records"]:
                 try:
                     bucket_name = record["s3"]["bucket"]["name"]
-                    object_key = record["s3"]["object"]["key"]
+                    object_key = unquote_plus(record["s3"]["object"]["key"])
                     logger.info(f"Nuevo objeto detectado en S3: s3://{bucket_name}/{object_key}")
 
                     batch_id = f"s3_event_{os.path.basename(object_key)}"
-                    res_limpieza = _procesar_archivo_raw(object_key, batch_id)
+                    res_limpieza = _procesar_objeto(bucket_name, object_key, batch_id)
                     resultados.append(res_limpieza)
                 except Exception as ex:
                     logger.error(f"Fallo procesando evento S3: {ex}")
                     errores.append(str(ex))
+                    fallo_s3 = True
 
         # 3. Caso C: Invocacion directa / Test payload
         else:
@@ -83,6 +99,9 @@ def lambda_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
             "enviado_a_dlq": True,
         }
 
+    if fallo_s3:
+        raise RuntimeError("No se pudieron procesar todos los objetos S3.")
+
     status_code = 200 if not errores else 207
     return {
         "statusCode": status_code,
@@ -90,6 +109,35 @@ def lambda_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         "lotes_procesados": len(resultados),
         "resultados": resultados,
         "errores": errores,
+        "batchItemFailures": fallos_sqs,
+    }
+
+
+@lru_cache(maxsize=1)
+def cliente_s3():
+    return boto3.client("s3")
+
+
+def _procesar_objeto(bucket: str, raw_key: str, batch_id: str) -> Dict[str, Any]:
+    ruta = PurePosixPath(raw_key)
+    if not raw_key.startswith("raw/") or ruta.suffix.lower() != ".csv" or ".." in ruta.parts:
+        raise ValueError("Se esperaba un CSV bajo el prefijo raw/.")
+
+    clean_key = str(PurePosixPath("clean", *ruta.parts[1:]).with_name(f"{ruta.stem}_clean.csv"))
+    s3 = cliente_s3()
+    with TemporaryDirectory() as directorio:
+        raw_path = str(Path(directorio, "raw.csv"))
+        clean_path = str(Path(directorio, "clean.csv"))
+        s3.download_file(bucket, raw_key, raw_path)
+        limpio, reporte = limpiar_bitacora_diaria(raw_path=raw_path, clean_path=clean_path)
+        s3.upload_file(clean_path, bucket, clean_key, ExtraArgs={"ContentType": "text/csv"})
+
+    return {
+        "batch_id": batch_id,
+        "registros_limpios": len(limpio),
+        "archivo_origen": f"s3://{bucket}/{raw_key}",
+        "archivo_destino": f"s3://{bucket}/{clean_key}",
+        "reporte_anomalias": reporte.to_dict(orient="records"),
     }
 
 
@@ -102,6 +150,7 @@ def _procesar_archivo_raw(raw_file_rel: str, batch_id: str) -> Dict[str, Any]:
         raw_path = os.path.join(BASE_DIR, "raw", "bitacora_diaria_portafolio_raw.csv")
 
     clean_dest = os.path.join(BASE_DIR, "clean", "bitacora_diaria_portafolio_clean.csv")
+    os.makedirs(os.path.dirname(clean_dest), exist_ok=True)
     df_limpio, reporte = limpiar_bitacora_diaria(raw_path=raw_path, clean_path=clean_dest)
 
     return {

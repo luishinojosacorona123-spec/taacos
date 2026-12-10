@@ -154,3 +154,9 @@ Para sincronizar las zonas `raw/` y `clean/` con Amazon Web Services:
    ```bash
    python scripts/subir_a_aws.py
    ```
+
+## Verificación local de E2 a E5
+
+El entorno local usa archivos bajo `raw/` y `clean/`, cola en disco y SQLite. Desde la raíz, `docker compose up --build` levanta el tablero en [localhost:8501](http://localhost:8501), la ingesta en [localhost:8000/docs](http://localhost:8000/docs) y los modelos en [localhost:8001/docs](http://localhost:8001/docs). El worker consume la cola en segundo plano.
+
+La prueba `python -m pytest -q tests/test_flujo_local.py` usa datos sintéticos y una base temporal. Comprueba que el CSV inválido se rechaza, el CSV válido recorre la cola, el worker guarda la operación y el primer día del pronóstico se actualiza tras incorporar el nuevo dato. La [guía técnica](docs/E5-documento-tecnico.md) explica la demo. El [informe E4](docs/E4-blindaje.md) documenta la validación de modelos y los controles de seguridad.

@@ -5,6 +5,7 @@ con intervalos de confianza del 80% y 95% para la plataforma RentMetrics.
 import os
 import json
 import pickle
+from functools import lru_cache
 import numpy as np
 import pandas as pd
 from typing import Dict, Any, Tuple, Optional
@@ -175,10 +176,21 @@ def entrenar_y_guardar_sarima(
     return metadata
 
 
+@lru_cache(maxsize=1)
+def ajustar_bitacora_actual(ruta, version):
+    serie = cargar_serie_diaria_agregada(ruta).tail(210)
+    ajuste = ARIMA(
+        serie, order=(1, 1, 1), seasonal_order=(1, 0, 1, 7),
+        enforce_stationarity=False, enforce_invertibility=False,
+    ).fit()
+    return ajuste, serie.index[-1]
+
+
 def generar_pronostico(
     horizonte_dias: int = 30,
     nivel_confianza: float = 0.95,
-    reentrenar_si_falta: bool = True
+    reentrenar_si_falta: bool = True,
+    actualizar_desde_bitacora: bool = False,
 ) -> Dict[str, Any]:
     """
     Genera pronostico de 7 a 30 dias hacia el futuro con bandas de confianza del 80% y 95%.
@@ -190,14 +202,14 @@ def generar_pronostico(
 
     res_model: Any = None
 
-    if os.path.exists(model_path):
+    if not actualizar_desde_bitacora and os.path.exists(model_path):
         try:
             with open(model_path, "rb") as f:
                 res_model = pickle.load(f)
         except Exception:
             res_model = None
 
-    if res_model is None:
+    if res_model is None and not actualizar_desde_bitacora:
         if reentrenar_si_falta:
             entrenar_y_guardar_sarima()
             with open(model_path, "rb") as f:
@@ -211,6 +223,11 @@ def generar_pronostico(
         with open(meta_path, "r", encoding="utf-8") as f:
             metadata = json.load(f)
 
+    if actualizar_desde_bitacora:
+        version = os.stat(CLEAN_DATA_PATH).st_mtime_ns
+        res_model, fecha = ajustar_bitacora_actual(CLEAN_DATA_PATH, version)
+        metadata["fecha_fin_datos"] = fecha.date().isoformat()
+
     # Calcular pronostico e intervalos (con fallback seguro)
     try:
         if res_model is None:
@@ -220,6 +237,8 @@ def generar_pronostico(
         ci_95 = forecast_res.conf_int(alpha=0.05)
         ci_80 = forecast_res.conf_int(alpha=0.20)
     except Exception:
+        if actualizar_desde_bitacora:
+            raise
         rmse = float(metadata.get("metricas_holdout_30_dias", {}).get("RMSE", 17334.07))
         try:
             serie_hist = cargar_serie_diaria_agregada()
