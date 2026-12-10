@@ -1,0 +1,45 @@
+{
+  "fecha_utc": "2026-12-10T16:52:22+00:00",
+  "region": "us-east-2",
+  "servicio": "rentmetrics-luis-svc",
+  "revision_ecs": "rentmetrics-luis:17",
+  "tareas_deseadas": 2,
+  "tareas_en_ejecucion": 2,
+  "listener_observado": "HTTP/80",
+  "pruebas": [
+    {
+      "ruta": "/",
+      "http": 200,
+      "content_type": "text/html",
+      "sha256_cuerpo": "ddc07668cbe37c6e6e003786a0df9ffb0cbd320deada94e5fa56197c62400351"
+    },
+    {
+      "ruta": "/_stcore/health",
+      "http": 200,
+      "content_type": "text/plain",
+      "sha256_cuerpo": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df",
+      "cuerpo": "ok"
+    },
+    {
+      "ruta": "/openapi.json",
+      "http": 200,
+      "content_type": "text/html",
+      "sha256_cuerpo": "ddc07668cbe37c6e6e003786a0df9ffb0cbd320deada94e5fa56197c62400351"
+    },
+    {
+      "ruta": "/api/v1/upload-csv",
+      "http": 200,
+      "content_type": "text/html",
+      "sha256_cuerpo": "ddc07668cbe37c6e6e003786a0df9ffb0cbd320deada94e5fa56197c62400351"
+    },
+    {
+      "ruta": "/api/v1/pronostico?horizonte_dias=7",
+      "http": 200,
+      "content_type": "text/html",
+      "sha256_cuerpo": "ddc07668cbe37c6e6e003786a0df9ffb0cbd320deada94e5fa56197c62400351"
+    }
+  ],
+  "https_salud": {
+    "error": "timed out"
+  }
+}
