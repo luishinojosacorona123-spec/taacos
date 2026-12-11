@@ -2489,7 +2489,7 @@ def render_rentmetrics_app():
 
         # Telemetria de la Prueba de Carga guardada en reports/
         try:
-            import json, os
+            import json
             rep_p = os.path.join(BASE_DIR, "reports", "prueba_carga_50_usuarios.json")
             if os.path.exists(rep_p):
                 with open(rep_p, "r", encoding="utf-8") as rf:
