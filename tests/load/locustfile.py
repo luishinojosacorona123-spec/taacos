@@ -7,12 +7,19 @@ Ejercita la API de modelos con pesos relativos 4:3:1:
 Comando para ejecucion headless en terminal:
   locust -f tests/load/locustfile.py --headless -u 50 -r 10 --run-time 1m --host http://localhost:8001
 """
+import os
 import random
 from locust import HttpUser, task, between
 
 
 class RentMetricsUser(HttpUser):
     wait_time = between(0.1, 0.5)
+
+    def on_start(self):
+        # En AWS las API exigen token: exportar RENTMETRICS_API_TOKEN antes de lanzar Locust.
+        token = os.getenv("RENTMETRICS_API_TOKEN")
+        if token:
+            self.client.headers["Authorization"] = f"Bearer {token}"
 
     @task(4)
     def consultar_pronostico(self):

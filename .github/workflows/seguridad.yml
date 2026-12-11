@@ -1,0 +1,88 @@
+# Auditoría continua (E4): pruebas, secretos en el historial, imágenes e IaC.
+# Cada ejecución deja sus reportes como artefactos descargables en GitHub Actions;
+# esos archivos son la evidencia "antes y después" de docs/E4-blindaje.md.
+name: seguridad-y-pruebas
+
+on:
+  push:
+    branches: [main, "e4-e5/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt pytest httpx moto
+      - run: python -m pytest -q tests
+
+  secretos-gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # escanea TODO el historial de Git
+      - name: gitleaks sobre el historial completo
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 \
+            git /repo --config /repo/.gitleaks.toml \
+            --report-format json --report-path /repo/gitleaks.json --exit-code 0
+          python3 -c "import json;h=json.load(open('gitleaks.json'));print(f'Hallazgos gitleaks: {len(h)}');[print(x['RuleID'],x['File'],x['Commit'][:8]) for x in h]"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks
+          path: gitleaks.json
+
+  imagenes-trivy:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        servicio: [ingesta, modelos, tablero, worker, lambda]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f docker/Dockerfile.${{ matrix.servicio }} -t rentmetrics-${{ matrix.servicio }}:ci .
+      - name: Trivy (vulnerabilidades HIGH/CRITICAL y secretos en la imagen)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" \
+            aquasec/trivy:0.57.1 image --scanners vuln,secret --severity HIGH,CRITICAL \
+            --ignore-unfixed --format table --output /out/trivy-${{ matrix.servicio }}.txt \
+            rentmetrics-${{ matrix.servicio }}:ci
+          cat trivy-${{ matrix.servicio }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-${{ matrix.servicio }}
+          path: trivy-${{ matrix.servicio }}.txt
+
+  iac-checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkov sobre Terraform y Kubernetes
+        run: |
+          pip install checkov==3.2.334
+          checkov -d terraform -d k8s --compact --quiet --soft-fail \
+            --output cli --output junitxml --output-file-path console,checkov.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checkov
+          path: checkov.xml
+
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform -chdir=terraform init -backend=false
+      - run: terraform -chdir=terraform validate
+      - run: terraform -chdir=terraform fmt -check -diff -recursive

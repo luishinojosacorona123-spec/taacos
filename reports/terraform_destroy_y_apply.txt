@@ -1,0 +1,1059 @@
+### terraform destroy (bucket, colas y roles) 2026-12-11T05:33:14Z
+data.aws_partition.actual: Reading...
+data.aws_caller_identity.actual: Reading...
+aws_s3_bucket.datalake: Refreshing state... [id=rentmetrics-datalake-prod-2026]
+aws_iam_role.api_role: Refreshing state... [id=rentmetrics-api-role]
+aws_iam_role.worker_role: Refreshing state... [id=rentmetrics-worker-role]
+aws_sqs_queue.dlq: Refreshing state... [id=https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq]
+data.aws_partition.actual: Read complete after 0s [id=aws]
+data.aws_caller_identity.actual: Read complete after 0s [id=939762010179]
+aws_kms_key.principal[0]: Refreshing state... [id=68321edb-2af7-457b-bfea-8b53bd0c7b33]
+aws_sqs_queue.ingesta_queue: Refreshing state... [id=https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue]
+aws_iam_policy.worker_policy: Refreshing state... [id=arn:aws:iam::939762010179:policy/rentmetrics-worker-policy]
+aws_iam_policy.api_policy: Refreshing state... [id=arn:aws:iam::939762010179:policy/rentmetrics-api-policy]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # aws_cloudtrail.auditoria will be destroyed
+  - resource "aws_cloudtrail" "auditoria" {
+      - arn                           = "arn:aws:cloudtrail:us-east-2:939762010179:trail/rentmetrics-auditoria" -> null
+      - enable_log_file_validation    = true -> null
+      - enable_logging                = true -> null
+      - home_region                   = "us-east-2" -> null
+      - id                            = "arn:aws:cloudtrail:us-east-2:939762010179:trail/rentmetrics-auditoria" -> null
+      - include_global_service_events = true -> null
+      - is_multi_region_trail         = true -> null
+      - is_organization_trail         = false -> null
+      - kms_key_id                    = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33" -> null
+      - name                          = "rentmetrics-auditoria" -> null
+      - s3_bucket_name                = "rentmetrics-datalake-prod-2026-cloudtrail" -> null
+      - tags_all                      = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+        # (5 unchanged attributes hidden)
+
+      - event_selector {
+          - include_management_events = true -> null
+          - read_write_type           = "All" -> null
+
+          - data_resource {
+              - type   = "AWS::S3::Object" -> null
+              - values = [
+                  - "arn:aws:s3:::rentmetrics-datalake-prod-2026/",
+                ] -> null
+            }
+        }
+    }
+
+  # aws_iam_policy.api_policy will be destroyed
+  - resource "aws_iam_policy" "api_policy" {
+      - arn              = "arn:aws:iam::939762010179:policy/rentmetrics-api-policy" -> null
+      - attachment_count = 1 -> null
+      - description      = "Permisos minimos para la API de Ingesta" -> null
+      - id               = "arn:aws:iam::939762010179:policy/rentmetrics-api-policy" -> null
+      - name             = "rentmetrics-api-policy" -> null
+      - path             = "/" -> null
+      - policy           = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action   = [
+                          - "s3:PutObject",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:s3:::rentmetrics-datalake-prod-2026/raw/*"
+                      - Sid      = "AllowS3RawWriteOnly"
+                    },
+                  - {
+                      - Action   = [
+                          - "sqs:SendMessage",
+                          - "sqs:GetQueueAttributes",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-queue"
+                      - Sid      = "AllowSQSSendOnly"
+                    },
+                  - {
+                      - Action   = [
+                          - "kms:GenerateDataKey",
+                          - "kms:Decrypt",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33"
+                      - Sid      = "AllowKmsForRawObjects"
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - policy_id        = "ANPA5VTROJBBYPCKUG5AE" -> null
+      - tags             = {} -> null
+      - tags_all         = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # aws_iam_policy.worker_policy will be destroyed
+  - resource "aws_iam_policy" "worker_policy" {
+      - arn              = "arn:aws:iam::939762010179:policy/rentmetrics-worker-policy" -> null
+      - attachment_count = 1 -> null
+      - description      = "Permisos minimos para el Worker de Limpieza y Persistencia" -> null
+      - id               = "arn:aws:iam::939762010179:policy/rentmetrics-worker-policy" -> null
+      - name             = "rentmetrics-worker-policy" -> null
+      - path             = "/" -> null
+      - policy           = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action   = [
+                          - "s3:GetObject",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:s3:::rentmetrics-datalake-prod-2026/raw/*"
+                      - Sid      = "AllowS3ReadRawWriteClean"
+                    },
+                  - {
+                      - Action   = [
+                          - "s3:PutObject",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:s3:::rentmetrics-datalake-prod-2026/clean/*"
+                      - Sid      = "AllowS3WriteClean"
+                    },
+                  - {
+                      - Action   = [
+                          - "sqs:ReceiveMessage",
+                          - "sqs:DeleteMessage",
+                          - "sqs:ChangeMessageVisibility",
+                          - "sqs:GetQueueAttributes",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-queue"
+                      - Sid      = "AllowSQSConsume"
+                    },
+                  - {
+                      - Action   = [
+                          - "sqs:SendMessage",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-dlq"
+                      - Sid      = "AllowSendToDLQ"
+                    },
+                  - {
+                      - Action   = [
+                          - "kms:GenerateDataKey",
+                          - "kms:Decrypt",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33"
+                      - Sid      = "AllowKmsForDataLake"
+                    },
+                  - {
+                      - Action   = [
+                          - "logs:CreateLogStream",
+                          - "logs:PutLogEvents",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:logs:us-east-2:939762010179:log-group:/aws/lambda/rentmetrics-worker:*"
+                      - Sid      = "AllowOwnLogs"
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - policy_id        = "ANPA5VTROJBBQQFUCWFUI" -> null
+      - tags             = {} -> null
+      - tags_all         = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # aws_iam_role.api_role will be destroyed
+  - resource "aws_iam_role" "api_role" {
+      - arn                   = "arn:aws:iam::939762010179:role/rentmetrics-api-role" -> null
+      - assume_role_policy    = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action    = "sts:AssumeRole"
+                      - Effect    = "Allow"
+                      - Principal = {
+                          - Service = [
+                              - "ecs-tasks.amazonaws.com",
+                              - "apprunner.amazonaws.com",
+                            ]
+                        }
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - create_date           = "2026-12-11T05:25:07Z" -> null
+      - force_detach_policies = false -> null
+      - id                    = "rentmetrics-api-role" -> null
+      - managed_policy_arns   = [
+          - "arn:aws:iam::939762010179:policy/rentmetrics-api-policy",
+        ] -> null
+      - max_session_duration  = 3600 -> null
+      - name                  = "rentmetrics-api-role" -> null
+      - path                  = "/" -> null
+      - tags                  = {} -> null
+      - tags_all              = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+      - unique_id             = "AROA5VTROJBBXCP4ELELH" -> null
+        # (3 unchanged attributes hidden)
+    }
+
+  # aws_iam_role.worker_role will be destroyed
+  - resource "aws_iam_role" "worker_role" {
+      - arn                   = "arn:aws:iam::939762010179:role/rentmetrics-worker-role" -> null
+      - assume_role_policy    = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action    = "sts:AssumeRole"
+                      - Effect    = "Allow"
+                      - Principal = {
+                          - Service = [
+                              - "lambda.amazonaws.com",
+                              - "ecs-tasks.amazonaws.com",
+                            ]
+                        }
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - create_date           = "2026-12-11T05:25:07Z" -> null
+      - force_detach_policies = false -> null
+      - id                    = "rentmetrics-worker-role" -> null
+      - managed_policy_arns   = [
+          - "arn:aws:iam::939762010179:policy/rentmetrics-worker-policy",
+        ] -> null
+      - max_session_duration  = 3600 -> null
+      - name                  = "rentmetrics-worker-role" -> null
+      - path                  = "/" -> null
+      - tags                  = {} -> null
+      - tags_all              = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+      - unique_id             = "AROA5VTROJBB6KKJHD74R" -> null
+        # (3 unchanged attributes hidden)
+    }
+
+  # aws_iam_role_policy_attachment.api_attach will be destroyed
+  - resource "aws_iam_role_policy_attachment" "api_attach" {
+      - id         = "rentmetrics-api-role-20261211052601145300000005" -> null
+      - policy_arn = "arn:aws:iam::939762010179:policy/rentmetrics-api-policy" -> null
+      - role       = "rentmetrics-api-role" -> null
+    }
+
+  # aws_iam_role_policy_attachment.worker_attach will be destroyed
+  - resource "aws_iam_role_policy_attachment" "worker_attach" {
+      - id         = "rentmetrics-worker-role-20261211052601086900000004" -> null
+      - policy_arn = "arn:aws:iam::939762010179:policy/rentmetrics-worker-policy" -> null
+      - role       = "rentmetrics-worker-role" -> null
+    }
+
+  # aws_s3_bucket.datalake will be destroyed
+  - resource "aws_s3_bucket" "datalake" {
+      - arn                         = "arn:aws:s3:::rentmetrics-datalake-prod-2026" -> null
+      - bucket                      = "rentmetrics-datalake-prod-2026" -> null
+      - bucket_domain_name          = "rentmetrics-datalake-prod-2026.s3.amazonaws.com" -> null
+      - bucket_regional_domain_name = "rentmetrics-datalake-prod-2026.s3.us-east-2.amazonaws.com" -> null
+      - force_destroy               = true -> null
+      - hosted_zone_id              = "Z2O1EMRO9K5GLX" -> null
+      - id                          = "rentmetrics-datalake-prod-2026" -> null
+      - object_lock_enabled         = false -> null
+      - policy                      = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action    = "s3:*"
+                      - Condition = {
+                          - Bool = {
+                              - "aws:PrincipalIsAWSService" = "false"
+                              - "aws:SecureTransport"       = "false"
+                            }
+                        }
+                      - Effect    = "Deny"
+                      - Principal = "*"
+                      - Resource  = [
+                          - "arn:aws:s3:::rentmetrics-datalake-prod-2026",
+                          - "arn:aws:s3:::rentmetrics-datalake-prod-2026/*",
+                        ]
+                      - Sid       = "DenyInsecureTransport"
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - region                      = "us-east-2" -> null
+      - request_payer               = "BucketOwner" -> null
+      - tags                        = {} -> null
+      - tags_all                    = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+        # (2 unchanged attributes hidden)
+
+      - grant {
+          - id          = "ab784e38f5fb43d0b07912891074604c157e06de290a18f5c34c9f2e349cc126" -> null
+          - permissions = [
+              - "FULL_CONTROL",
+            ] -> null
+          - type        = "CanonicalUser" -> null
+            # (1 unchanged attribute hidden)
+        }
+
+      - server_side_encryption_configuration {
+          - rule {
+              - bucket_key_enabled = true -> null
+
+              - apply_server_side_encryption_by_default {
+                  - kms_master_key_id = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33" -> null
+                  - sse_algorithm     = "aws:kms" -> null
+                }
+            }
+        }
+
+      - versioning {
+          - enabled    = true -> null
+          - mfa_delete = false -> null
+        }
+    }
+
+  # aws_s3_bucket_policy.datalake_tls will be destroyed
+  - resource "aws_s3_bucket_policy" "datalake_tls" {
+      - bucket = "rentmetrics-datalake-prod-2026" -> null
+      - id     = "rentmetrics-datalake-prod-2026" -> null
+      - policy = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action    = "s3:*"
+                      - Condition = {
+                          - Bool = {
+                              - "aws:PrincipalIsAWSService" = "false"
+                              - "aws:SecureTransport"       = "false"
+                            }
+                        }
+                      - Effect    = "Deny"
+                      - Principal = "*"
+                      - Resource  = [
+                          - "arn:aws:s3:::rentmetrics-datalake-prod-2026",
+                          - "arn:aws:s3:::rentmetrics-datalake-prod-2026/*",
+                        ]
+                      - Sid       = "DenyInsecureTransport"
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+    }
+
+  # aws_s3_bucket_public_access_block.datalake_block_public will be destroyed
+  - resource "aws_s3_bucket_public_access_block" "datalake_block_public" {
+      - block_public_acls       = true -> null
+      - block_public_policy     = true -> null
+      - bucket                  = "rentmetrics-datalake-prod-2026" -> null
+      - id                      = "rentmetrics-datalake-prod-2026" -> null
+      - ignore_public_acls      = true -> null
+      - restrict_public_buckets = true -> null
+    }
+
+  # aws_s3_bucket_server_side_encryption_configuration.datalake_crypto will be destroyed
+  - resource "aws_s3_bucket_server_side_encryption_configuration" "datalake_crypto" {
+      - bucket                = "rentmetrics-datalake-prod-2026" -> null
+      - id                    = "rentmetrics-datalake-prod-2026" -> null
+        # (1 unchanged attribute hidden)
+
+      - rule {
+          - bucket_key_enabled = true -> null
+
+          - apply_server_side_encryption_by_default {
+              - kms_master_key_id = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33" -> null
+              - sse_algorithm     = "aws:kms" -> null
+            }
+        }
+    }
+
+  # aws_s3_bucket_versioning.datalake_versioning will be destroyed
+  - resource "aws_s3_bucket_versioning" "datalake_versioning" {
+      - bucket                = "rentmetrics-datalake-prod-2026" -> null
+      - id                    = "rentmetrics-datalake-prod-2026" -> null
+        # (1 unchanged attribute hidden)
+
+      - versioning_configuration {
+          - status     = "Enabled" -> null
+            # (1 unchanged attribute hidden)
+        }
+    }
+
+  # aws_s3_object.prefix_clean will be destroyed
+  - resource "aws_s3_object" "prefix_clean" {
+      - arn                           = "arn:aws:s3:::rentmetrics-datalake-prod-2026/clean/" -> null
+      - bucket                        = "rentmetrics-datalake-prod-2026" -> null
+      - bucket_key_enabled            = false -> null
+      - content_type                  = "application/octet-stream" -> null
+      - etag                          = "d41d8cd98f00b204e9800998ecf8427e" -> null
+      - force_destroy                 = false -> null
+      - id                            = "clean/" -> null
+      - key                           = "clean/" -> null
+      - server_side_encryption        = "AES256" -> null
+      - storage_class                 = "STANDARD" -> null
+      - tags_all                      = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+      - version_id                    = "q8TbBdbrzUAsaAM6T0BI0pOphy9ezIt6" -> null
+        # (13 unchanged attributes hidden)
+    }
+
+  # aws_s3_object.prefix_raw will be destroyed
+  - resource "aws_s3_object" "prefix_raw" {
+      - arn                           = "arn:aws:s3:::rentmetrics-datalake-prod-2026/raw/" -> null
+      - bucket                        = "rentmetrics-datalake-prod-2026" -> null
+      - bucket_key_enabled            = false -> null
+      - content_type                  = "application/octet-stream" -> null
+      - etag                          = "d41d8cd98f00b204e9800998ecf8427e" -> null
+      - force_destroy                 = false -> null
+      - id                            = "raw/" -> null
+      - key                           = "raw/" -> null
+      - server_side_encryption        = "AES256" -> null
+      - storage_class                 = "STANDARD" -> null
+      - tags_all                      = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+        # (14 unchanged attributes hidden)
+    }
+
+  # aws_sqs_queue.dlq will be destroyed
+  - resource "aws_sqs_queue" "dlq" {
+      - arn                               = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-dlq" -> null
+      - content_based_deduplication       = false -> null
+      - delay_seconds                     = 0 -> null
+      - fifo_queue                        = false -> null
+      - id                                = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq" -> null
+      - kms_data_key_reuse_period_seconds = 300 -> null
+      - max_message_size                  = 262144 -> null
+      - message_retention_seconds         = 1209600 -> null
+      - name                              = "rentmetrics-ingesta-dlq" -> null
+      - receive_wait_time_seconds         = 0 -> null
+      - sqs_managed_sse_enabled           = true -> null
+      - tags                              = {} -> null
+      - tags_all                          = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+      - url                               = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq" -> null
+      - visibility_timeout_seconds        = 30 -> null
+        # (7 unchanged attributes hidden)
+    }
+
+  # aws_sqs_queue.ingesta_queue will be destroyed
+  - resource "aws_sqs_queue" "ingesta_queue" {
+      - arn                               = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-queue" -> null
+      - content_based_deduplication       = false -> null
+      - delay_seconds                     = 0 -> null
+      - fifo_queue                        = false -> null
+      - id                                = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue" -> null
+      - kms_data_key_reuse_period_seconds = 300 -> null
+      - max_message_size                  = 262144 -> null
+      - message_retention_seconds         = 345600 -> null
+      - name                              = "rentmetrics-ingesta-queue" -> null
+      - receive_wait_time_seconds         = 0 -> null
+      - redrive_policy                    = jsonencode(
+            {
+              - deadLetterTargetArn = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-dlq"
+              - maxReceiveCount     = 3
+            }
+        ) -> null
+      - sqs_managed_sse_enabled           = true -> null
+      - tags                              = {} -> null
+      - tags_all                          = {
+          - "Entregable"  = "E4"
+          - "Environment" = "production"
+          - "ManagedBy"   = "Terraform"
+          - "Project"     = "rentmetrics"
+        } -> null
+      - url                               = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue" -> null
+      - visibility_timeout_seconds        = 180 -> null
+        # (6 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 0 to change, 16 to destroy.
+aws_iam_role_policy_attachment.api_attach: Destroying... [id=rentmetrics-api-role-20261211052601145300000005]
+aws_iam_role_policy_attachment.worker_attach: Destroying... [id=rentmetrics-worker-role-20261211052601086900000004]
+aws_s3_bucket_versioning.datalake_versioning: Destroying... [id=rentmetrics-datalake-prod-2026]
+aws_s3_bucket_public_access_block.datalake_block_public: Destroying... [id=rentmetrics-datalake-prod-2026]
+aws_s3_object.prefix_clean: Destroying... [id=clean/]
+aws_s3_bucket_policy.datalake_tls: Destroying... [id=rentmetrics-datalake-prod-2026]
+aws_s3_bucket_server_side_encryption_configuration.datalake_crypto: Destroying... [id=rentmetrics-datalake-prod-2026]
+aws_s3_object.prefix_raw: Destroying... [id=raw/]
+aws_cloudtrail.auditoria: Destroying... [id=arn:aws:cloudtrail:us-east-2:939762010179:trail/rentmetrics-auditoria]
+aws_s3_object.prefix_raw: Destruction complete after 1s
+aws_s3_bucket_server_side_encryption_configuration.datalake_crypto: Destruction complete after 1s
+aws_iam_role_policy_attachment.api_attach: Destruction complete after 1s
+aws_iam_policy.api_policy: Destroying... [id=arn:aws:iam::939762010179:policy/rentmetrics-api-policy]
+aws_iam_role.api_role: Destroying... [id=rentmetrics-api-role]
+aws_iam_role_policy_attachment.worker_attach: Destruction complete after 1s
+aws_iam_policy.worker_policy: Destroying... [id=arn:aws:iam::939762010179:policy/rentmetrics-worker-policy]
+aws_iam_role.worker_role: Destroying... [id=rentmetrics-worker-role]
+aws_s3_object.prefix_clean: Destruction complete after 1s
+aws_cloudtrail.auditoria: Destruction complete after 1s
+aws_s3_bucket_versioning.datalake_versioning: Destruction complete after 1s
+aws_s3_bucket_public_access_block.datalake_block_public: Destruction complete after 1s
+aws_iam_policy.api_policy: Destruction complete after 0s
+aws_iam_role.api_role: Destruction complete after 0s
+aws_iam_policy.worker_policy: Destruction complete after 0s
+aws_sqs_queue.ingesta_queue: Destroying... [id=https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue]
+aws_iam_role.worker_role: Destruction complete after 1s
+aws_s3_bucket_policy.datalake_tls: Destruction complete after 2s
+aws_s3_bucket.datalake: Destroying... [id=rentmetrics-datalake-prod-2026]
+aws_s3_bucket.datalake: Destruction complete after 1s
+aws_sqs_queue.ingesta_queue: Destruction complete after 5s
+aws_sqs_queue.dlq: Destroying... [id=https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq]
+aws_sqs_queue.dlq: Destruction complete after 3s
+
+Warning: Resource targeting is in effect
+
+You are creating a plan with the -target option, which means that the result
+of this plan may not represent all of the changes requested by the current
+configuration.
+
+The -target option is not for routine use, and is provided only for
+exceptional situations such as recovering from errors or mistakes, or when
+Terraform specifically suggests to use it as part of an error message.
+
+Warning: Applied changes may be incomplete
+
+The plan was created with the -target option in effect, so some changes
+requested in the configuration may have been ignored and the output values
+may not be fully updated. Run the following command to verify that no other
+changes are pending:
+    terraform plan
+
+Note that the -target option is not suitable for routine use, and is provided
+only for exceptional situations such as recovering from errors or mistakes,
+or when Terraform specifically suggests to use it as part of an error
+message.
+
+Destroy complete! Resources: 16 destroyed.
+### verificación tras destroy
+
+aws: [ERROR]: An error occurred (404) when calling the HeadBucket operation: Not Found
+None
+rentmetrics-luis-exec-role
+### terraform apply 2026-12-11T05:33:48Z
+random_password.cabecera_origen: Refreshing state... [id=none]
+data.aws_cloudfront_cache_policy.sin_cache: Reading...
+data.aws_ec2_managed_prefix_list.cloudfront: Reading...
+data.aws_cloudfront_origin_request_policy.todo_el_visitante: Reading...
+data.aws_partition.actual: Reading...
+data.aws_caller_identity.actual: Reading...
+aws_cloudwatch_log_group.worker: Refreshing state... [id=/aws/lambda/rentmetrics-worker]
+data.aws_partition.actual: Read complete after 0s [id=aws]
+aws_budgets_budget.mensual[0]: Refreshing state... [id=939762010179:rentmetrics-presupuesto-mensual]
+data.aws_availability_zones.disponibles: Reading...
+aws_vpc.principal: Refreshing state... [id=vpc-09734e28849d4884e]
+aws_s3_bucket.auditoria: Refreshing state... [id=rentmetrics-datalake-prod-2026-cloudtrail]
+data.aws_caller_identity.actual: Read complete after 0s [id=939762010179]
+aws_kms_key.principal[0]: Refreshing state... [id=68321edb-2af7-457b-bfea-8b53bd0c7b33]
+data.aws_availability_zones.disponibles: Read complete after 1s [id=us-east-2]
+data.aws_ec2_managed_prefix_list.cloudfront: Read complete after 1s [id=pl-b6a144df]
+aws_kms_alias.principal[0]: Refreshing state... [id=alias/rentmetrics-datos]
+aws_secretsmanager_secret.tokens_api: Refreshing state... [id=arn:aws:secretsmanager:us-east-2:939762010179:secret:rentmetrics/api-tokens-vlwo0s]
+data.aws_cloudfront_origin_request_policy.todo_el_visitante: Read complete after 1s [id=216adef6-5c7f-47e4-b989-5492eafa07d3]
+data.aws_cloudfront_cache_policy.sin_cache: Read complete after 1s [id=4135ea2d-6df8-44a3-9df3-4b5a84be39ad]
+aws_subnet.publica[0]: Refreshing state... [id=subnet-035aa473449b793bc]
+aws_subnet.privada[1]: Refreshing state... [id=subnet-01b0717ec40dd40fc]
+aws_default_security_group.cerrado: Refreshing state... [id=sg-08a5e5ba3ae687ed2]
+aws_internet_gateway.principal: Refreshing state... [id=igw-065ae065f857c2644]
+aws_subnet.privada[0]: Refreshing state... [id=subnet-0999014c19a544d85]
+aws_subnet.publica[1]: Refreshing state... [id=subnet-07fc2a43b5e86e1ae]
+aws_security_group.alb: Refreshing state... [id=sg-017a9079dc0e3620a]
+aws_route_table.publica: Refreshing state... [id=rtb-00c100cab447c527c]
+aws_security_group.servicios: Refreshing state... [id=sg-076a2be0d055392c6]
+aws_s3_bucket_policy.auditoria: Refreshing state... [id=rentmetrics-datalake-prod-2026-cloudtrail]
+aws_s3_bucket_public_access_block.auditoria: Refreshing state... [id=rentmetrics-datalake-prod-2026-cloudtrail]
+aws_s3_bucket_server_side_encryption_configuration.auditoria: Refreshing state... [id=rentmetrics-datalake-prod-2026-cloudtrail]
+aws_s3_bucket_lifecycle_configuration.auditoria: Refreshing state... [id=rentmetrics-datalake-prod-2026-cloudtrail]
+aws_route_table_association.publica[1]: Refreshing state... [id=rtbassoc-0c6a6fc5f83de04de]
+aws_route_table_association.publica[0]: Refreshing state... [id=rtbassoc-07ea5eb45dbf5b2fb]
+aws_vpc_endpoint.s3: Refreshing state... [id=vpce-063da7aab61f08839]
+aws_security_group.base_datos: Refreshing state... [id=sg-04f95c92282cac3b4]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # aws_cloudtrail.auditoria will be created
+  + resource "aws_cloudtrail" "auditoria" {
+      + arn                           = (known after apply)
+      + enable_log_file_validation    = true
+      + enable_logging                = true
+      + home_region                   = (known after apply)
+      + id                            = (known after apply)
+      + include_global_service_events = true
+      + is_multi_region_trail         = true
+      + is_organization_trail         = false
+      + kms_key_id                    = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33"
+      + name                          = "rentmetrics-auditoria"
+      + s3_bucket_name                = "rentmetrics-datalake-prod-2026-cloudtrail"
+      + sns_topic_arn                 = (known after apply)
+      + tags_all                      = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+
+      + event_selector {
+          + include_management_events = true
+          + read_write_type           = "All"
+
+          + data_resource {
+              + type   = "AWS::S3::Object"
+              + values = (known after apply)
+            }
+        }
+    }
+
+  # aws_iam_policy.api_policy will be created
+  + resource "aws_iam_policy" "api_policy" {
+      + arn              = (known after apply)
+      + attachment_count = (known after apply)
+      + description      = "Permisos minimos para la API de Ingesta"
+      + id               = (known after apply)
+      + name             = "rentmetrics-api-policy"
+      + name_prefix      = (known after apply)
+      + path             = "/"
+      + policy           = (known after apply)
+      + policy_id        = (known after apply)
+      + tags_all         = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+    }
+
+  # aws_iam_policy.worker_policy will be created
+  + resource "aws_iam_policy" "worker_policy" {
+      + arn              = (known after apply)
+      + attachment_count = (known after apply)
+      + description      = "Permisos minimos para el Worker de Limpieza y Persistencia"
+      + id               = (known after apply)
+      + name             = "rentmetrics-worker-policy"
+      + name_prefix      = (known after apply)
+      + path             = "/"
+      + policy           = (known after apply)
+      + policy_id        = (known after apply)
+      + tags_all         = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+    }
+
+  # aws_iam_role.api_role will be created
+  + resource "aws_iam_role" "api_role" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = [
+                              + "ecs-tasks.amazonaws.com",
+                              + "apprunner.amazonaws.com",
+                            ]
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = "rentmetrics-api-role"
+      + name_prefix           = (known after apply)
+      + path                  = "/"
+      + tags_all              = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # aws_iam_role.worker_role will be created
+  + resource "aws_iam_role" "worker_role" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = [
+                              + "lambda.amazonaws.com",
+                              + "ecs-tasks.amazonaws.com",
+                            ]
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = "rentmetrics-worker-role"
+      + name_prefix           = (known after apply)
+      + path                  = "/"
+      + tags_all              = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # aws_iam_role_policy_attachment.api_attach will be created
+  + resource "aws_iam_role_policy_attachment" "api_attach" {
+      + id         = (known after apply)
+      + policy_arn = (known after apply)
+      + role       = "rentmetrics-api-role"
+    }
+
+  # aws_iam_role_policy_attachment.worker_attach will be created
+  + resource "aws_iam_role_policy_attachment" "worker_attach" {
+      + id         = (known after apply)
+      + policy_arn = (known after apply)
+      + role       = "rentmetrics-worker-role"
+    }
+
+  # aws_s3_bucket.datalake will be created
+  + resource "aws_s3_bucket" "datalake" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = "rentmetrics-datalake-prod-2026"
+      + bucket_domain_name          = (known after apply)
+      + bucket_prefix               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = (known after apply)
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # aws_s3_bucket_policy.datalake_tls will be created
+  + resource "aws_s3_bucket_policy" "datalake_tls" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + policy = (known after apply)
+    }
+
+  # aws_s3_bucket_public_access_block.datalake_block_public will be created
+  + resource "aws_s3_bucket_public_access_block" "datalake_block_public" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + restrict_public_buckets = true
+    }
+
+  # aws_s3_bucket_server_side_encryption_configuration.datalake_crypto will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "datalake_crypto" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+
+      + rule {
+          + bucket_key_enabled = true
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33"
+              + sse_algorithm     = "aws:kms"
+            }
+        }
+    }
+
+  # aws_s3_bucket_versioning.datalake_versioning will be created
+  + resource "aws_s3_bucket_versioning" "datalake_versioning" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+
+      + versioning_configuration {
+          + mfa_delete = (known after apply)
+          + status     = "Enabled"
+        }
+    }
+
+  # aws_s3_object.prefix_clean will be created
+  + resource "aws_s3_object" "prefix_clean" {
+      + acl                    = (known after apply)
+      + arn                    = (known after apply)
+      + bucket                 = (known after apply)
+      + bucket_key_enabled     = (known after apply)
+      + checksum_crc32         = (known after apply)
+      + checksum_crc32c        = (known after apply)
+      + checksum_crc64nvme     = (known after apply)
+      + checksum_sha1          = (known after apply)
+      + checksum_sha256        = (known after apply)
+      + content_type           = (known after apply)
+      + etag                   = (known after apply)
+      + force_destroy          = false
+      + id                     = (known after apply)
+      + key                    = "clean/"
+      + kms_key_id             = (known after apply)
+      + server_side_encryption = (known after apply)
+      + storage_class          = (known after apply)
+      + tags_all               = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+      + version_id             = (known after apply)
+    }
+
+  # aws_s3_object.prefix_raw will be created
+  + resource "aws_s3_object" "prefix_raw" {
+      + acl                    = (known after apply)
+      + arn                    = (known after apply)
+      + bucket                 = (known after apply)
+      + bucket_key_enabled     = (known after apply)
+      + checksum_crc32         = (known after apply)
+      + checksum_crc32c        = (known after apply)
+      + checksum_crc64nvme     = (known after apply)
+      + checksum_sha1          = (known after apply)
+      + checksum_sha256        = (known after apply)
+      + content_type           = (known after apply)
+      + etag                   = (known after apply)
+      + force_destroy          = false
+      + id                     = (known after apply)
+      + key                    = "raw/"
+      + kms_key_id             = (known after apply)
+      + server_side_encryption = (known after apply)
+      + storage_class          = (known after apply)
+      + tags_all               = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+      + version_id             = (known after apply)
+    }
+
+  # aws_sqs_queue.dlq will be created
+  + resource "aws_sqs_queue" "dlq" {
+      + arn                               = (known after apply)
+      + content_based_deduplication       = false
+      + deduplication_scope               = (known after apply)
+      + delay_seconds                     = 0
+      + fifo_queue                        = false
+      + fifo_throughput_limit             = (known after apply)
+      + id                                = (known after apply)
+      + kms_data_key_reuse_period_seconds = 0
+      + max_message_size                  = 262144
+      + message_retention_seconds         = 1209600
+      + name                              = "rentmetrics-ingesta-dlq"
+      + name_prefix                       = (known after apply)
+      + policy                            = (known after apply)
+      + receive_wait_time_seconds         = 0
+      + redrive_allow_policy              = (known after apply)
+      + redrive_policy                    = (known after apply)
+      + sqs_managed_sse_enabled           = true
+      + tags_all                          = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+      + url                               = (known after apply)
+      + visibility_timeout_seconds        = 30
+    }
+
+  # aws_sqs_queue.ingesta_queue will be created
+  + resource "aws_sqs_queue" "ingesta_queue" {
+      + arn                               = (known after apply)
+      + content_based_deduplication       = false
+      + deduplication_scope               = (known after apply)
+      + delay_seconds                     = 0
+      + fifo_queue                        = false
+      + fifo_throughput_limit             = (known after apply)
+      + id                                = (known after apply)
+      + kms_data_key_reuse_period_seconds = 0
+      + max_message_size                  = 262144
+      + message_retention_seconds         = 345600
+      + name                              = "rentmetrics-ingesta-queue"
+      + name_prefix                       = (known after apply)
+      + policy                            = (known after apply)
+      + receive_wait_time_seconds         = 0
+      + redrive_allow_policy              = (known after apply)
+      + redrive_policy                    = (known after apply)
+      + sqs_managed_sse_enabled           = true
+      + tags_all                          = {
+          + "Entregable"  = "E4"
+          + "Environment" = "production"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "rentmetrics"
+        }
+      + url                               = (known after apply)
+      + visibility_timeout_seconds        = 180
+    }
+
+Plan: 16 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  ~ api_role_arn           = "arn:aws:iam::939762010179:role/rentmetrics-api-role" -> (known after apply)
+  ~ cloudtrail_arn         = "arn:aws:cloudtrail:us-east-2:939762010179:trail/rentmetrics-auditoria" -> (known after apply)
+  ~ s3_bucket_arn          = "arn:aws:s3:::rentmetrics-datalake-prod-2026" -> (known after apply)
+  ~ s3_bucket_name         = "rentmetrics-datalake-prod-2026" -> (known after apply)
+  ~ sqs_dlq_url            = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq" -> (known after apply)
+  ~ sqs_queue_arn          = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-queue" -> (known after apply)
+  ~ sqs_queue_url          = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue" -> (known after apply)
+  ~ worker_role_arn        = "arn:aws:iam::939762010179:role/rentmetrics-worker-role" -> (known after apply)
+aws_iam_role.api_role: Creating...
+aws_iam_role.worker_role: Creating...
+aws_sqs_queue.dlq: Creating...
+aws_s3_bucket.datalake: Creating...
+aws_iam_role.worker_role: Creation complete after 2s [id=rentmetrics-worker-role]
+aws_iam_role.api_role: Creation complete after 2s [id=rentmetrics-api-role]
+aws_s3_bucket.datalake: Creation complete after 4s [id=rentmetrics-datalake-prod-2026]
+aws_s3_bucket_public_access_block.datalake_block_public: Creating...
+aws_s3_bucket_versioning.datalake_versioning: Creating...
+aws_s3_bucket_server_side_encryption_configuration.datalake_crypto: Creating...
+aws_s3_object.prefix_raw: Creating...
+aws_cloudtrail.auditoria: Creating...
+aws_s3_object.prefix_clean: Creating...
+aws_s3_bucket_policy.datalake_tls: Creating...
+aws_s3_object.prefix_raw: Creation complete after 0s [id=raw/]
+aws_s3_object.prefix_clean: Creation complete after 0s [id=clean/]
+aws_s3_bucket_policy.datalake_tls: Creation complete after 0s [id=rentmetrics-datalake-prod-2026]
+aws_s3_bucket_public_access_block.datalake_block_public: Creation complete after 1s [id=rentmetrics-datalake-prod-2026]
+aws_s3_bucket_server_side_encryption_configuration.datalake_crypto: Creation complete after 1s [id=rentmetrics-datalake-prod-2026]
+aws_s3_bucket_versioning.datalake_versioning: Creation complete after 2s [id=rentmetrics-datalake-prod-2026]
+aws_cloudtrail.auditoria: Creation complete after 2s [id=arn:aws:cloudtrail:us-east-2:939762010179:trail/rentmetrics-auditoria]
+aws_sqs_queue.dlq: Still creating... [00m10s elapsed]
+aws_sqs_queue.dlq: Still creating... [00m20s elapsed]
+aws_sqs_queue.dlq: Still creating... [00m30s elapsed]
+aws_sqs_queue.dlq: Still creating... [00m40s elapsed]
+aws_sqs_queue.dlq: Still creating... [00m50s elapsed]
+aws_sqs_queue.dlq: Still creating... [01m00s elapsed]
+aws_sqs_queue.dlq: Creation complete after 1m4s [id=https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq]
+aws_sqs_queue.ingesta_queue: Creating...
+aws_sqs_queue.ingesta_queue: Still creating... [00m10s elapsed]
+aws_sqs_queue.ingesta_queue: Still creating... [00m20s elapsed]
+aws_sqs_queue.ingesta_queue: Creation complete after 27s [id=https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue]
+aws_iam_policy.worker_policy: Creating...
+aws_iam_policy.api_policy: Creating...
+aws_iam_policy.worker_policy: Creation complete after 1s [id=arn:aws:iam::939762010179:policy/rentmetrics-worker-policy]
+aws_iam_policy.api_policy: Creation complete after 1s [id=arn:aws:iam::939762010179:policy/rentmetrics-api-policy]
+aws_iam_role_policy_attachment.api_attach: Creating...
+aws_iam_role_policy_attachment.worker_attach: Creating...
+aws_iam_role_policy_attachment.api_attach: Creation complete after 1s [id=rentmetrics-api-role-20261211053537384100000001]
+aws_iam_role_policy_attachment.worker_attach: Creation complete after 1s [id=rentmetrics-worker-role-20261211053537390400000002]
+
+Apply complete! Resources: 16 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+api_role_arn = "arn:aws:iam::939762010179:role/rentmetrics-api-role"
+cloudtrail_arn = "arn:aws:cloudtrail:us-east-2:939762010179:trail/rentmetrics-auditoria"
+kms_key_arn = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33"
+s3_bucket_arn = "arn:aws:s3:::rentmetrics-datalake-prod-2026"
+s3_bucket_name = "rentmetrics-datalake-prod-2026"
+secreto_tokens_api_arn = "arn:aws:secretsmanager:us-east-2:939762010179:secret:rentmetrics/api-tokens-vlwo0s"
+sqs_dlq_url = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq"
+sqs_queue_arn = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-queue"
+sqs_queue_url = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue"
+worker_role_arn = "arn:aws:iam::939762010179:role/rentmetrics-worker-role"
+### verificación tras apply
+                           PRE clean/
+                           PRE raw/
+QUEUEURLS	https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq
+QUEUEURLS	https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue
+rentmetrics-api-role	rentmetrics-luis-exec-role	rentmetrics-worker-role
+### fin 2026-12-11T05:35:59Z

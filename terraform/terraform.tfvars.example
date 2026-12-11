@@ -1,4 +1,18 @@
-aws_region   = "us-east-1"
+# Copiar a terraform.tfvars (ignorado por git) y ajustar.
+aws_region   = "us-east-2"
 project_name = "rentmetrics"
 environment  = "production"
 bucket_name  = "rentmetrics-datalake-prod-2026"
+
+# Una dirección por integrante del equipo.
+correos_alerta_presupuesto = ["integrante1@ejemplo.com", "integrante2@ejemplo.com"]
+presupuesto_mensual_usd    = "1"
+
+crear_base_datos = true
+
+# Fase 2: después de subir las imágenes a ECR.
+desplegar_servicios = false
+# imagen_tablero = "<cuenta>.dkr.ecr.us-east-2.amazonaws.com/rentmetrics-tablero:v1"
+# imagen_ingesta = "<cuenta>.dkr.ecr.us-east-2.amazonaws.com/rentmetrics-ingesta:v1"
+# imagen_modelos = "<cuenta>.dkr.ecr.us-east-2.amazonaws.com/rentmetrics-modelos:v1"
+# imagen_lambda  = "<cuenta>.dkr.ecr.us-east-2.amazonaws.com/rentmetrics-worker:v1"

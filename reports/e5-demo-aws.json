@@ -1,0 +1,30 @@
+{
+  "url": "https://d1hshx9a7djkbn.cloudfront.net",
+  "inicio_utc": "2026-12-11T14:08:50.276518+00:00",
+  "sin_token_http": 401,
+  "pronostico_antes": {
+    "primera_fecha": "2026-10-02",
+    "latencia_s": 3.06
+  },
+  "ingesta": {
+    "http": 202,
+    "respuesta": {
+      "status": "QUEUED",
+      "batch_id": "upload_66e202a575",
+      "total_recibidos": 11,
+      "archivo_raw": "raw/inbox_upload_66e202a575_lote_demo.csv",
+      "message_id_cola": "9374a36d-2d82-4dee-a48c-0920c8dd798e",
+      "mensaje": "Archivo CSV subido a raw/ y publicado en la cola de procesamiento.",
+      "timestamp": "2026-12-11T14:08:54.106408"
+    },
+    "filas": 11,
+    "fecha_lote": "2026-10-02"
+  },
+  "pronostico_despues": {
+    "primera_fecha": "2026-10-03",
+    "latencia_s": 1.39
+  },
+  "segundos_de_csv_a_pronostico": 22.8,
+  "cumple_menos_de_5_min": true,
+  "fin_utc": "2026-12-11T14:09:17.008120+00:00"
+}

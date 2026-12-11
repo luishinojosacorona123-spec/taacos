@@ -12,7 +12,29 @@ from sqlalchemy.orm import declarative_base, sessionmaker, Session
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_SQLITE_PATH = os.path.join(BASE_DIR, "data", "taacos.db")
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+def _url_desde_partes() -> str | None:
+    """Arma la URL de PostgreSQL con valores inyectados por Secrets Manager.
+
+    ECS entrega usuario y contraseña del secreto administrado por RDS como
+    variables separadas; la conexión exige TLS (``sslmode=require``).
+    """
+    host, usuario, clave = (os.getenv(v) for v in ("DB_HOST", "DB_USER", "DB_PASSWORD"))
+    if not (host and usuario and clave):
+        return None
+    from sqlalchemy.engine import URL
+
+    return URL.create(
+        "postgresql+psycopg2",
+        username=usuario,
+        password=clave,
+        host=host,
+        port=int(os.getenv("DB_PORT", "5432")),
+        database=os.getenv("DB_NAME", "rentmetrics"),
+        query={"sslmode": os.getenv("DB_SSLMODE", "require")},
+    ).render_as_string(hide_password=False)
+
+
+DATABASE_URL = os.getenv("DATABASE_URL") or _url_desde_partes()
 if not DATABASE_URL:
     try:
         os.makedirs(os.path.dirname(DEFAULT_SQLITE_PATH), exist_ok=True)

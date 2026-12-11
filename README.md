@@ -3,13 +3,14 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.40%2B-red.svg)](https://streamlit.io/)
 [![AWS](https://img.shields.io/badge/AWS-S3%20%7C%20SQS%20%7C%20IAM-orange.svg)](https://aws.amazon.com/)
-[![Status](https://img.shields.io/badge/Status-E0%20%26%20E1%20Completed-brightgreen.svg)]()
+[![Status](https://img.shields.io/badge/Status-E0%E2%80%93E4%20en%20c%C3%B3digo-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/License-Academic%20Integrator-lightgrey.svg)]()
 
 **Proyecto Integrador:** Data Startup  
 **Materias:** Cómputo en la Nube (IAD-2408) & Analítica de Datos (IAD-2403)  
 **Institución:** Tecnológico Nacional de México (TecNM)  
-**Demostración Pública en Producción:** [https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/](https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/)
+**Producción en AWS (HTTPS):** [https://d1hshx9a7djkbn.cloudfront.net](https://d1hshx9a7djkbn.cloudfront.net)  
+**Demostración en Streamlit Cloud:** [https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/](https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/)
 
 ---
 
@@ -160,3 +161,11 @@ Para sincronizar las zonas `raw/` y `clean/` con Amazon Web Services:
 El entorno local usa archivos bajo `raw/` y `clean/`, cola en disco y SQLite. Desde la raíz, `docker compose up --build` levanta el tablero en [localhost:8501](http://localhost:8501), la ingesta en [localhost:8000/docs](http://localhost:8000/docs) y los modelos en [localhost:8001/docs](http://localhost:8001/docs). El worker consume la cola en segundo plano.
 
 La prueba `python -m pytest -q tests/test_flujo_local.py` usa datos sintéticos y una base temporal. Comprueba que el CSV inválido se rechaza, el CSV válido recorre la cola, el worker guarda la operación y el primer día del pronóstico se actualiza tras incorporar el nuevo dato. La [guía técnica](docs/E5-documento-tecnico.md) explica la demo. El [informe E4](docs/E4-blindaje.md) documenta la validación de modelos y los controles de seguridad.
+
+## Despliegue en AWS y seguridad
+
+`terraform/` crea en `us-east-2` el data lake con KMS, SQS con DLQ, roles de mínimo privilegio, VPC con grupos de seguridad, PostgreSQL privado, CloudTrail, la alerta de AWS Budgets, el worker Lambda, los servicios en ECS Fargate y la entrada HTTPS por CloudFront. El procedimiento en dos fases, la demo de punta a punta, la prueba de carga y el apagado están en [docs/E5-documento-tecnico.md](docs/E5-documento-tecnico.md#despliegue-completo-en-aws-con-terraform).
+
+`.github/workflows/seguridad.yml` ejecuta en cada push las pruebas, gitleaks sobre el historial, Trivy sobre las imágenes, Checkov sobre Terraform y Kubernetes, y `terraform validate`. Los hallazgos y controles están en [docs/E4-blindaje.md](docs/E4-blindaje.md).
+
+Las credenciales nunca se suben al repositorio: en AWS cada servicio asume su rol de IAM y lee sus secretos de Secrets Manager. Para Kubernetes, `k8s/secret.example.env` es la plantilla del Secret.

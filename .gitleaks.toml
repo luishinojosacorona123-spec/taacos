@@ -1,0 +1,11 @@
+# Configuración de gitleaks. Se extienden las reglas por defecto.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Valores de ejemplo públicos de la documentación de AWS (no son credenciales)"
+regexes = [
+  '''AKIAIOSFODNN7EXAMPLE''',
+  '''wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY''',
+  '''AKIA_RENTMETRICS_PROD_EXAMPLE''',
+]

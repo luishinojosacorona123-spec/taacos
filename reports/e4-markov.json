@@ -1,0 +1,96 @@
+{
+  "fuente": "clean/bitacora_diaria_portafolio_clean.csv",
+  "estados": [
+    "nuevo",
+    "al_corriente",
+    "en_riesgo",
+    "moroso"
+  ],
+  "reglas": {
+    "ventana_referencia_semanas": 8,
+    "al_corriente": "cobro >= 90% de la mediana previa",
+    "en_riesgo": "75% <= cobro < 90%",
+    "moroso": "cobro < 75%"
+  },
+  "inmuebles": 11,
+  "semanas": 90,
+  "transiciones": 979,
+  "conteos": [
+    [
+      77,
+      10,
+      1,
+      0
+    ],
+    [
+      0,
+      615,
+      121,
+      1
+    ],
+    [
+      0,
+      119,
+      24,
+      5
+    ],
+    [
+      0,
+      2,
+      4,
+      0
+    ]
+  ],
+  "matriz": [
+    [
+      0.875,
+      0.1136,
+      0.0114,
+      0.0
+    ],
+    [
+      0.0,
+      0.8345,
+      0.1642,
+      0.0014
+    ],
+    [
+      0.0,
+      0.8041,
+      0.1622,
+      0.0338
+    ],
+    [
+      0.0,
+      0.3333,
+      0.6667,
+      0.0
+    ]
+  ],
+  "distribucion_actual": {
+    "nuevo": 0.0,
+    "al_corriente": 0.8182,
+    "en_riesgo": 0.1818,
+    "moroso": 0.0
+  },
+  "proyeccion_por_semanas": {
+    "4": {
+      "nuevo": 0.0,
+      "al_corriente": 0.826,
+      "en_riesgo": 0.1672,
+      "moroso": 0.0068
+    },
+    "12": {
+      "nuevo": 0.0,
+      "al_corriente": 0.826,
+      "en_riesgo": 0.1672,
+      "moroso": 0.0068
+    }
+  },
+  "distribucion_largo_plazo": {
+    "nuevo": 0.0,
+    "al_corriente": 0.826,
+    "en_riesgo": 0.1672,
+    "moroso": 0.0068
+  }
+}

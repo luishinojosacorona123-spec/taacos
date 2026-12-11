@@ -3,7 +3,11 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 5.80"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
     }
   }
 }
@@ -16,7 +20,7 @@ provider "aws" {
       Project     = var.project_name
       Environment = var.environment
       ManagedBy   = "Terraform"
-      Entregable  = "E3"
+      Entregable  = "E4"
     }
   }
 }
@@ -40,11 +44,11 @@ resource "aws_s3_bucket_versioning" "datalake_versioning" {
 resource "aws_s3_bucket_server_side_encryption_configuration" "datalake_crypto" {
   bucket = aws_s3_bucket.datalake.id
   rule {
-    bucket_key_enabled = var.datalake_kms_key_arn != null
+    bucket_key_enabled = true
 
     apply_server_side_encryption_by_default {
-      sse_algorithm     = var.datalake_kms_key_arn == null ? "AES256" : "aws:kms"
-      kms_master_key_id = var.datalake_kms_key_arn
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = local.kms_key_arn
     }
   }
 }
@@ -99,13 +103,15 @@ resource "aws_s3_object" "prefix_clean" {
 resource "aws_sqs_queue" "dlq" {
   name                      = "${var.project_name}-ingesta-dlq"
   message_retention_seconds = 1209600 # 14 dias
+  sqs_managed_sse_enabled   = true
 }
 
 # Cola principal con politica de redrive hacia la DLQ (maximo 3 reintentos)
 resource "aws_sqs_queue" "ingesta_queue" {
   name                       = "${var.project_name}-ingesta-queue"
-  visibility_timeout_seconds = 30
+  visibility_timeout_seconds = 180    # >= timeout de la Lambda que consume la cola
   message_retention_seconds  = 345600 # 4 dias
+  sqs_managed_sse_enabled    = true
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dlq.arn
@@ -160,6 +166,12 @@ resource "aws_iam_policy" "api_policy" {
           "sqs:GetQueueAttributes"
         ]
         Resource = aws_sqs_queue.ingesta_queue.arn
+      },
+      {
+        Sid      = "AllowKmsForRawObjects"
+        Effect   = "Allow"
+        Action   = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Resource = local.kms_key_arn
       }
     ]
   })
@@ -213,12 +225,19 @@ resource "aws_iam_policy" "worker_policy" {
         Resource = "${aws_s3_bucket.datalake.arn}/clean/*"
       },
       {
+        Sid      = "AllowReadCleanConsolidated"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = "${aws_s3_bucket.datalake.arn}/clean/bitacora_diaria_portafolio_clean.csv"
+      },
+      {
         Sid    = "AllowSQSConsume"
         Effect = "Allow"
         Action = [
           "sqs:ReceiveMessage",
           "sqs:DeleteMessage",
-          "sqs:ChangeMessageVisibility"
+          "sqs:ChangeMessageVisibility",
+          "sqs:GetQueueAttributes"
         ]
         Resource = aws_sqs_queue.ingesta_queue.arn
       },
@@ -229,6 +248,18 @@ resource "aws_iam_policy" "worker_policy" {
           "sqs:SendMessage"
         ]
         Resource = aws_sqs_queue.dlq.arn
+      },
+      {
+        Sid      = "AllowKmsForDataLake"
+        Effect   = "Allow"
+        Action   = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Resource = local.kms_key_arn
+      },
+      {
+        Sid      = "AllowOwnLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.actual.account_id}:log-group:/aws/lambda/${var.project_name}-worker:*"
       }
     ]
   })

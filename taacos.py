@@ -233,16 +233,12 @@ def load_portfolio_data(clean_url: str = DEFAULT_CLEAN_CLOUD_URL, local_path: st
     source = 'Local'
 
     # 1. Lectura desde AWS S3 / Object Storage S3-compatible (credenciales fuera del código)
-    if AWS_S3_BUCKET and os.getenv('AWS_ACCESS_KEY_ID') and os.getenv('AWS_SECRET_ACCESS_KEY'):
+    # Con AWS_S3_BUCKET definido usa la cadena estándar de credenciales de boto3:
+    # rol de tarea en ECS o variables de entorno en local. Nada vive en el código.
+    if AWS_S3_BUCKET:
         try:
             import boto3
-            s3_kwargs = {
-                'region_name': os.getenv('AWS_DEFAULT_REGION', 'us-east-1'),
-                'aws_access_key_id': os.getenv('AWS_ACCESS_KEY_ID').strip(),
-                'aws_secret_access_key': os.getenv('AWS_SECRET_ACCESS_KEY').strip(),
-            }
-            if os.getenv('AWS_SESSION_TOKEN'):
-                s3_kwargs['aws_session_token'] = os.getenv('AWS_SESSION_TOKEN').strip()
+            s3_kwargs = {'region_name': os.getenv('AWS_DEFAULT_REGION', 'us-east-2')}
             if os.getenv('S3_ENDPOINT_URL'):
                 s3_kwargs['endpoint_url'] = os.getenv('S3_ENDPOINT_URL').strip()
             s3_client = boto3.client('s3', **s3_kwargs)
@@ -753,6 +749,12 @@ def render_rentmetrics_app():
     # Carga de datasets (consolidado mensual + bitácora diaria de >5,000 registros)
     try:
         df_raw, data_source = load_portfolio_data()
+        # En AWS: trae el consolidado de clean/ en S3 cuando la Lambda lo actualiza.
+        try:
+            from services.datalake_s3 import sincronizar_desde_s3
+            sincronizar_desde_s3(LOCAL_DAILY_CLEAN_PATH)
+        except Exception as error_s3:
+            st.caption(f"No se pudo sincronizar clean/ desde S3: {error_s3}")
         version_local = os.stat(LOCAL_DAILY_CLEAN_PATH).st_mtime_ns if os.path.isfile(LOCAL_DAILY_CLEAN_PATH) else 0
         df_daily = load_daily_portfolio_data(version_local=version_local)
     except Exception as e:
@@ -2487,7 +2489,7 @@ def render_rentmetrics_app():
 
         # Telemetria de la Prueba de Carga guardada en reports/
         try:
-            import json, os
+            import json
             rep_p = os.path.join(BASE_DIR, "reports", "prueba_carga_50_usuarios.json")
             if os.path.exists(rep_p):
                 with open(rep_p, "r", encoding="utf-8") as rf:

@@ -11,14 +11,3 @@ data:
   MODELOS_API_URL: "http://rentmetrics-modelos-svc.rentmetrics.svc.cluster.local:8001"
   INGESTA_API_URL: "http://rentmetrics-ingesta-svc.rentmetrics.svc.cluster.local:8000"
   AWS_DEFAULT_REGION: "us-east-1"
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: rentmetrics-secrets
-  namespace: rentmetrics
-type: Opaque
-stringData:
-  DATABASE_URL: "sqlite:////app/data/taacos.db"
-  AWS_ACCESS_KEY_ID: "AKIAIOSFODNN7EXAMPLE"
-  AWS_SECRET_ACCESS_KEY: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"

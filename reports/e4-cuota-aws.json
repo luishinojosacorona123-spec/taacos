@@ -1,0 +1,13 @@
+{
+  "utc": "2026-12-11T14:37:43.111664+00:00",
+  "endpoint": "POST /api/v1/clasificar",
+  "peticiones_en_rafaga": 250,
+  "respuestas": {
+    "200": 178,
+    "429": 72
+  },
+  "retry_after_s": "1",
+  "sin_token": 401,
+  "ruta_admin_trigger_worker_con_token_cliente": 403,
+  "cuota": "60 por minuto por credencial y tarea"
+}

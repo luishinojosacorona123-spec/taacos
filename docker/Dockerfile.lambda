@@ -1,0 +1,15 @@
+# ==============================================================================
+# Imagen del worker serverless (AWS Lambda, runtime Python 3.11)
+# Se dispara con cada mensaje de SQS (ver infra en terraform/lambda.tf).
+# ==============================================================================
+FROM public.ecr.aws/lambda/python:3.11
+
+# La imagen base de Lambda (Amazon Linux 2, glibc 2.26) no tiene compilador:
+# se fijan versiones con ruedas manylinux2014 y se prohíbe compilar desde fuente.
+RUN pip install --no-cache-dir --upgrade pip &&     pip install --no-cache-dir --only-binary=:all: "numpy>=1.26,<2.3" "pandas>=2.0,<2.3" -t ${LAMBDA_TASK_ROOT}
+
+COPY services/worker ${LAMBDA_TASK_ROOT}/services/worker
+COPY services/serverless ${LAMBDA_TASK_ROOT}/services/serverless
+COPY services/datalake_s3.py ${LAMBDA_TASK_ROOT}/services/datalake_s3.py
+
+CMD ["services.serverless.lambda_function.lambda_handler"]
