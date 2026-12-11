@@ -40,37 +40,43 @@ Desde la raíz, instalar las dependencias con `python -m pip install -r requirem
 | Evaluación del pronóstico | 56 días en ocho ventanas. MAE/RMSE en MXN: ingenuo semanal 10,120.71/12,886.33, SARIMA 10,239.21/12,316.84 y GRU 9,230.96/11,359.37. El tablero sirve SARIMA y la GRU quedó como evaluación comparativa. [Resultados reproducibles](../reports/e4-backtesting.json). |
 | Markov | 121 transiciones mensuales observadas. Las 22 salidas desde sin cobro y las 99 desde con cobro conservaron su estado. El modelo estima permanencia en estos datos y tiene evidencia insuficiente para anticipar cambios. [Análisis E4](E4-blindaje.md). |
 
-## Estado observado en AWS
+## Despliegue verificado en AWS (11 de diciembre de 2026)
 
-Consultas de solo lectura del 10 de diciembre de 2026 en la cuenta terminada en 0179. La revisión se concentra en Ohio (`us-east-2`), región del servicio encontrado, y Virginia (`us-east-1`), región que aparece en la configuración del repositorio.
+Cuenta 939762010179, región `us-east-2`. Todo se creó con `terraform/`; PostgreSQL quedó apagado (`crear_base_datos = false`) para cuidar los créditos del plan gratuito.
 
-| Evidencia | Resultado observado |
-|---|---|
-| Despliegue (ECS) | `rentmetrics-luis-svc` estaba `ACTIVE` en el clúster `rentmetrics-luis-cluster`, con 2 tareas deseadas y 2 en ejecución. El despliegue primario `rentmetrics-luis:17` estaba `COMPLETED`. La revisión configura un contenedor en el puerto 8080, con 0.5 vCPU y 1 GiB. |
-| Entrada y salud (ALB) | `rentmetrics-luis-alb` estaba activo y expuesto a internet. La consulta devolvió un listener **HTTP/80** y dos destinos `healthy` en el grupo consultado. El despliegue observado tiene pendiente la entrada HTTPS/443 requerida por la rúbrica. |
-| Ingesta, datos y worker | En Ohio la consulta filtrada no devolvió colas, funciones Lambda ni instancias RDS con el prefijo o nombre buscado. El listado de S3 no devolvió nombres con `taacos` o `rentmetrics`. En Virginia una política de la organización denegó las consultas a ECS, SQS, Lambda y RDS. Queda pendiente acreditar un recorrido desde la API hasta PostgreSQL y el pronóstico público. |
-| Presupuesto y auditoría | AWS Budgets no devolvió presupuestos en la consulta de la cuenta. La lectura de CloudTrail en Ohio devolvió una lista vacía de trails. Faltan las evidencias de la alerta presupuestal, del cifrado en operación, de los registros de auditoría y de los escaneos. |
+**URL pública:** https://d1hshx9a7djkbn.cloudfront.net. El tablero responde en `/` y las API en `/api/v1/...` con token.
 
-Fuentes de la comprobación: `sts get-caller-identity`, `ecs describe-services`, `ecs describe-task-definition`, `elbv2 describe-listeners`, `elbv2 describe-target-health`, inventarios filtrados de S3/SQS/Lambda/RDS, `budgets describe-budgets` y `cloudtrail describe-trails`. La salud del balanceador acredita que sus destinos responden. La prueba funcional de producción requiere cargar una transacción sintética y comprobar su efecto en el tablero.
-
-### Prueba pública de aceptación
-
-El 10 de diciembre se consultaron el tablero y las rutas previstas de API en el balanceador del servicio activo.
-
-| Comprobación | Resultado | Lectura |
+| Comprobación | Resultado | Evidencia |
 |---|---|---|
-| `GET /` | HTTP 200 y `text/html` | El balanceador sirve la página pública. |
-| `GET /_stcore/health` | HTTP 200 y cuerpo `ok` | Streamlit responde. |
-| `GET /openapi.json`, `GET /api/v1/upload-csv` y `GET /api/v1/pronostico?horizonte_dias=7` | HTTP 200, `text/html` y el mismo SHA-256 de cuerpo que `GET /` | Esas consultas reciben la página de Streamlit. La respuesta JSON requerida para validar la API quedó sin acreditar. |
-| Salud por HTTPS/443 | Tiempo de espera agotado. El inventario solo devolvió HTTP/80. | La entrada TLS está pendiente. No se encontró un certificado ACM emitido en Ohio. |
+| Infraestructura base | 41 recursos creados: data lake cifrado con KMS, SQS con DLQ, roles, VPC, grupos de seguridad, CloudTrail, Budgets y Secrets Manager | `terraform_apply_fase1.txt` |
+| `terraform destroy` y `apply` | Bucket, colas y roles (16 recursos) destruidos y recreados entre 05:33 y 05:36 UTC, con verificación en la cuenta tras cada paso | `terraform_destroy_y_apply.txt` |
+| Servicios | Tablero, ingesta y modelos en ECS Fargate detrás de CloudFront (28 recursos de la fase 2). Worker Lambda conectado a SQS con `ReportBatchItemFailures` | `terraform_apply_fase2.txt` |
+| HTTPS y red | `http://` redirige con 301 a `https://`. El ALB no responde si se llama directo; solo acepta tráfico de CloudFront con la cabecera secreta | sección de red en E4 |
+| Demo de punta a punta | CSV de 11 filas por `POST /api/v1/upload-csv` (lote `upload_66e202a575`), Lambda, `clean/` y pronóstico: la primera fecha pasó de 2026-10-02 a 2026-10-03 en **22.8 segundos** (límite: 300) | [`reports/e5-demo-aws.json`](../reports/e5-demo-aws.json) |
+| DLQ | El primer intento de la demo falló por permisos del worker. Tras 3 intentos el mensaje quedó en `rentmetrics-ingesta-dlq`, como se diseñó. Se corrigió el permiso y se repitió la demo | logs de `/aws/lambda/rentmetrics-worker` |
+| Autenticación y cuota | Sin token: 401. Token de cliente en ruta de administración: 403. Ráfaga de 250 peticiones: 178 con 200 y 72 con 429, con `Retry-After: 1` | [`reports/e4-cuota-aws.json`](../reports/e4-cuota-aws.json) |
 
-[Registro de las respuestas públicas y sus huellas](../reports/e5-aws-verificacion.json).
+### Prueba de carga con 50 usuarios en AWS
 
-**Resultado:** disponibilidad HTTP del tablero confirmada. La prueba de punta a punta en AWS quedó bloqueada antes de cargar el CSV. El servicio inspeccionado ejecuta un solo tipo de contenedor de tablero, con IP pública asignada a las tareas. AWS no devolvió colas SQS, funciones Lambda ni instancias RDS en el inventario de Ohio. Se requiere habilitar la ruta de ingesta y modelos y acreditar S3, SQS, worker y PostgreSQL antes de enviar datos de prueba.
+Locust con 50 usuarios y rampa de 10 por segundo contra la URL de CloudFront. La cuota se subió durante la prueba y después se regresó a 60 por minuto.
 
-El presupuesto de la entrega es 0 MXN. Con el inventario observado, el cierre requiere un entorno autorizado con créditos o capacidad existente para PostgreSQL y los servicios de apoyo, y un nombre DNS validado o certificado emitido para HTTPS en el balanceador. La consulta de presupuesto no devolvió una alerta activa. Esta revisión conserva la configuración de AWS inspeccionada.
+| Corrida | Objetivo de CPU | Peticiones | RPS | p95 | Errores | Tareas de modelos |
+|---|---:|---:|---:|---:|---:|---|
+| 1 (5 min) | 70 % | 5,971 | 20.3 | 3.3 s | 10 (0.17 %, 502) | 1 todo el tiempo |
+| 2 (7 min) | 40 % | 11,780 | 28.2 | 3.6 s | 17 (0.14 %, 502) | 1 → 3 a los 3.5 min de carga |
 
-Una vez habilitado el despliegue, la validación debe registrar un CSV sintético nuevo, su identificador de lote, el objeto `raw/`, el mensaje procesado, el objeto `clean/`, la fila en PostgreSQL y el pronóstico antes y después. Medir desde la respuesta de ingesta hasta la actualización visible y compararlo con el límite de cinco minutos.
+**Análisis.** En la primera corrida la CPU promedio se quedó cerca de 50 % y el escalado no se activó: el umbral de 70 % no correspondía al punto de saturación de una tarea de 0.5 vCPU con un solo proceso de uvicorn. Con el objetivo en 40 %, CloudWatch registró 98 % de CPU durante tres minutos y ECS levantó dos tareas más. Los 502 aparecen en picos de saturación de una sola tarea; para bajarlos se recomienda empezar con 2 tareas mínimas o correr dos procesos de uvicorn por tarea. CSV: [`e5-carga-aws_stats.csv`](../reports/e5-carga-aws_stats.csv), [`e5-carga-aws-tareas.csv`](../reports/e5-carga-aws-tareas.csv) y los de la corrida con 70 %.
+
+### Defectos encontrados al desplegar y corregidos
+
+1. **Permisos de escritura del contenedor.** `/app/clean` pertenecía a root y el usuario `appuser` no podía sincronizar el consolidado (HTTP 500). Se corrigió con `COPY --chown` en los Dockerfile.
+2. **Permiso del worker.** El rol solo leía `raw/`; para integrar el lote necesitaba leer el consolidado. Se agregó `s3:GetObject` únicamente sobre `clean/bitacora_diaria_portafolio_clean.csv`.
+3. **Colisión de nombres en la API de modelos.** Un import de ValoraColima redefinía `CLEAN_DATA_PATH` y la sincronización escribía la bitácora sobre el CSV de mercado. Se usa la ruta del módulo de pronóstico de forma explícita.
+4. **Pendiente:** la Lambda asigna la categoría `Casas` a filas sin `categoria` (por ejemplo, Versa 1). No afecta el pronóstico total, pero conviene completar la categoría desde el catálogo de activos.
+
+### Costo de mantenerlo encendido
+
+Tres tareas Fargate (1.25 vCPU en total), el ALB y CloudFront consumen alrededor de 2 USD diarios de los créditos. El servicio manual anterior `rentmetrics-luis-svc` quedó en 0 tareas, pero su balanceador sigue existiendo. Para apagar la fase 2 sin perder la base: `desplegar_servicios = false` y `terraform apply`.
 
 ## Demo y operación
 
@@ -155,15 +161,14 @@ Antes de la prueba, exportar `RENTMETRICS_API_TOKEN` y subir temporalmente `peti
 
 ## Evidencias pendientes de anexar
 
-Ya están en el repositorio: la infraestructura completa como código, el flujo de CI de seguridad, la cadena de Markov con estados del ciclo de vida y la sincronización de `clean/` en S3. Falta producir la evidencia en la cuenta, en este orden:
+Ya están: infraestructura en AWS, destroy y apply, demo de punta a punta, prueba de carga con escalado, controles de API, CI de seguridad y documentos. Falta:
 
-- Salidas de `terraform apply` de ambas fases, captura de AWS Budgets con su alerta y estado de CloudTrail.
-- Artefactos de gitleaks, Trivy y Checkov de la primera ejecución del CI en GitHub Actions.
-- Recorrido de punta a punta en la URL HTTPS con su tiempo medido. Prueba de 50 usuarios con el número de tareas observado.
-- Evidencia de `terraform destroy` y `terraform apply`.
+- Captura de la alerta de AWS Budgets y de MFA en la cuenta raíz (consola).
+- PostgreSQL en RDS encendido para la demo final (`crear_base_datos = true`).
 - Enlace exportado de AWS Pricing Calculator para 1, 10 y 100 negocios.
-- Video de 2 minutos, grabación de respaldo de la demo y etiquetas `e4` y `e5`.
-- Commits del segundo integrante y lista de integrantes acorde con el máximo de dos de la rúbrica.
+- Video de 2 minutos y grabación de respaldo de la demo.
+- Commits del segundo integrante y lista de integrantes acorde con el máximo de dos.
+- Etiquetas `e4` y `e5` después del merge, y `terraform destroy` al cierre.
 
 ## Declaración de uso de IA generativa
 

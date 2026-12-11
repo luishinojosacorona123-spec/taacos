@@ -2,6 +2,7 @@
 Permite modelar, justificar parametros (p, d, q) x (P, D, Q)_s y pronosticar de 7 a 30 dias
 con intervalos de confianza del 80% y 95% para la plataforma RentMetrics.
 """
+import logging
 import os
 import json
 import pickle
@@ -227,6 +228,7 @@ def generar_pronostico(
         version = os.stat(CLEAN_DATA_PATH).st_mtime_ns
         res_model, fecha = ajustar_bitacora_actual(CLEAN_DATA_PATH, version)
         metadata["fecha_fin_datos"] = fecha.date().isoformat()
+        logging.getLogger("uvicorn.error").info("sarima: datos hasta %s (version %s)", metadata["fecha_fin_datos"], version)
 
     # Calcular pronostico e intervalos (con fallback seguro)
     try:

@@ -110,7 +110,18 @@ Comparación entre el commit base `0e73341` y el código de este cambio. Las com
 | Sin cifrado con KMS ni gestor de secretos | El bucket usaba AES256 y la contraseña de la base viajaba en `DATABASE_URL`. | Una llave KMS propia con rotación cifra S3, RDS, los secretos y CloudTrail. RDS genera la contraseña y la guarda en Secrets Manager; ECS la inyecta como `DB_PASSWORD`. La conexión exige TLS (`sslmode=require` y `rds.force_ssl=1`). |
 | Sin bitácora de auditoría ni alerta de presupuesto en código | La revisión de E5 no encontró trails ni presupuestos. | `terraform/seguridad.tf` crea un trail multirregión con validación de integridad y eventos de datos del data lake, y un presupuesto con avisos al 50, 80 y 100 %. |
 
-Las primeras filas se comprobaron con pruebas locales. Las filas de red, KMS, CloudTrail y presupuesto quedan en código: su evidencia es la salida de `terraform apply` y las consultas de la sección siguiente.
+Las primeras filas se comprobaron con pruebas locales. Las de red, KMS, CloudTrail y presupuesto se comprobaron en AWS el 11 de diciembre de 2026:
+
+| Control en AWS | Resultado |
+|---|---|
+| Cifrado del data lake | `aws:kms` con la llave `alias/rentmetrics-datos`, rotación activa |
+| Acceso público a S3 | Bloqueado en las cuatro opciones |
+| CloudTrail | `rentmetrics-auditoria` registrando, sin errores de entrega |
+| Presupuesto | `rentmetrics-presupuesto-mensual` de 1 USD |
+| HTTPS | https://d1hshx9a7djkbn.cloudfront.net: `http://` responde 301 hacia `https://` |
+| ALB | Sin respuesta al llamarlo directo; solo acepta CloudFront |
+| API | 401 sin token, 403 con token de cliente en ruta de administración, 429 con `Retry-After` al superar la cuota ([evidencia](../reports/e4-cuota-aws.json)) |
+| Trivy y gitleaks | gitleaks: 0 secretos en el historial. Trivy: sin CRITICAL; vulnerabilidades HIGH con corrección disponible en las imágenes base, pendientes de actualizar |
 
 ## Red y cortafuegos
 

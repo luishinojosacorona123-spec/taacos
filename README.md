@@ -9,7 +9,8 @@
 **Proyecto Integrador:** Data Startup  
 **Materias:** Cómputo en la Nube (IAD-2408) & Analítica de Datos (IAD-2403)  
 **Institución:** Tecnológico Nacional de México (TecNM)  
-**Demostración Pública en Producción:** [https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/](https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/)
+**Producción en AWS (HTTPS):** [https://d1hshx9a7djkbn.cloudfront.net](https://d1hshx9a7djkbn.cloudfront.net)  
+**Demostración en Streamlit Cloud:** [https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/](https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/)
 
 ---
 

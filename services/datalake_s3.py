@@ -6,6 +6,7 @@ de Lambda o variables de entorno locales); nunca se escriben en el código.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import threading
 import time
@@ -19,6 +20,7 @@ CLAVE_CONSOLIDADO = os.getenv(
 )
 INTERVALO_REVISION_S = float(os.getenv("DATALAKE_INTERVALO_REVISION_S", "20"))
 
+logger = logging.getLogger("uvicorn.error")
 _candado = threading.Lock()
 _ultima_revision: dict[str, float] = {}
 _ultimo_etag: dict[str, str] = {}
@@ -52,6 +54,7 @@ def sincronizar_desde_s3(ruta_local: str, clave: str = CLAVE_CONSOLIDADO) -> boo
         etag = cliente_s3().head_object(Bucket=bucket, Key=clave)["ETag"]
         if etag == _ultimo_etag.get(ruta_local) and os.path.exists(ruta_local):
             return False
+        logger.info("datalake: descargando s3://%s/%s (ETag %s) a %s", bucket, clave, etag, ruta_local)
         os.makedirs(os.path.dirname(ruta_local), exist_ok=True)
         with NamedTemporaryFile(dir=os.path.dirname(ruta_local), delete=False) as temporal:
             ruta_temporal = temporal.name
@@ -62,6 +65,7 @@ def sincronizar_desde_s3(ruta_local: str, clave: str = CLAVE_CONSOLIDADO) -> boo
             if os.path.exists(ruta_temporal):
                 os.remove(ruta_temporal)
         _ultimo_etag[ruta_local] = etag
+        logger.info("datalake: %s actualizado (%d bytes)", ruta_local, os.path.getsize(ruta_local))
         return True
 
 

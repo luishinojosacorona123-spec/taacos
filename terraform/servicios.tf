@@ -331,7 +331,7 @@ resource "aws_ecs_service" "servicio" {
 }
 
 # ------------------------------------------------------------------------------
-# Autoescalado del servicio de modelos (mínimo 1, máximo 3, CPU 70 %)
+# Autoescalado del servicio de modelos (mínimo 1, máximo 3, CPU objetivo variable)
 # ------------------------------------------------------------------------------
 resource "aws_appautoscaling_target" "modelos" {
   count              = local.servicios_activos
@@ -344,14 +344,14 @@ resource "aws_appautoscaling_target" "modelos" {
 
 resource "aws_appautoscaling_policy" "modelos_cpu" {
   count              = local.servicios_activos
-  name               = "${var.project_name}-modelos-cpu70"
+  name               = "${var.project_name}-modelos-cpu${var.modelos_cpu_objetivo}"
   policy_type        = "TargetTrackingScaling"
   service_namespace  = aws_appautoscaling_target.modelos[0].service_namespace
   resource_id        = aws_appautoscaling_target.modelos[0].resource_id
   scalable_dimension = aws_appautoscaling_target.modelos[0].scalable_dimension
 
   target_tracking_scaling_policy_configuration {
-    target_value       = 70
+    target_value       = var.modelos_cpu_objetivo
     scale_in_cooldown  = 120
     scale_out_cooldown = 30
     predefined_metric_specification {

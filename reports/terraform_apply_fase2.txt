@@ -1,0 +1,107 @@
+aws_cloudwatch_log_group.servicios["modelos"]: Creating...
+aws_lb_target_group.servicio["ingesta"]: Creating...
+aws_iam_role.lectura_clean[0]: Creating...
+aws_cloudwatch_log_group.servicios["tablero"]: Creating...
+aws_lb_target_group.servicio["tablero"]: Creating...
+aws_ecs_cluster.principal[0]: Creating...
+aws_cloudwatch_log_group.servicios["ingesta"]: Creating...
+aws_lb_target_group.servicio["modelos"]: Creating...
+aws_lambda_function.worker[0]: Creating...
+aws_iam_role.ejecucion_ecs[0]: Creating...
+aws_cloudwatch_log_group.servicios["tablero"]: Creation complete after 0s [id=/ecs/rentmetrics-tablero]
+aws_cloudwatch_log_group.servicios["modelos"]: Creation complete after 0s [id=/ecs/rentmetrics-modelos]
+aws_cloudwatch_log_group.servicios["ingesta"]: Creation complete after 0s [id=/ecs/rentmetrics-ingesta]
+aws_iam_role.ejecucion_ecs[0]: Creation complete after 1s [id=rentmetrics-ecs-ejecucion]
+aws_lb.principal[0]: Creating...
+aws_iam_role.lectura_clean[0]: Creation complete after 1s [id=rentmetrics-lectura-clean]
+aws_iam_role_policy_attachment.ejecucion_ecs_base[0]: Creating...
+aws_iam_role_policy.ejecucion_ecs_secretos[0]: Creating...
+aws_iam_role_policy.lectura_clean[0]: Creating...
+aws_iam_role_policy_attachment.ejecucion_ecs_base[0]: Creation complete after 0s [id=rentmetrics-ecs-ejecucion-20261211132108759200000001]
+aws_iam_role_policy.ejecucion_ecs_secretos[0]: Creation complete after 0s [id=rentmetrics-ecs-ejecucion:leer-secretos-de-la-app]
+aws_iam_role_policy.lectura_clean[0]: Creation complete after 0s [id=rentmetrics-lectura-clean:leer-clean]
+aws_lb_target_group.servicio["ingesta"]: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:targetgroup/rentmetrics-ingesta/b63560595c93173d]
+aws_lb_target_group.servicio["tablero"]: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:targetgroup/rentmetrics-tablero/31770b8b615036be]
+aws_lb_target_group.servicio["modelos"]: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:targetgroup/rentmetrics-modelos/98b4adf3db822f97]
+aws_lambda_function.worker[0]: Still creating... [00m10s elapsed]
+aws_ecs_cluster.principal[0]: Still creating... [00m10s elapsed]
+aws_lb.principal[0]: Still creating... [00m10s elapsed]
+aws_ecs_cluster.principal[0]: Creation complete after 11s [id=arn:aws:ecs:us-east-2:939762010179:cluster/rentmetrics-cluster]
+aws_lambda_function.worker[0]: Creation complete after 14s [id=rentmetrics-worker]
+aws_lambda_event_source_mapping.cola_a_worker[0]: Creating...
+aws_lb.principal[0]: Still creating... [00m20s elapsed]
+aws_lambda_event_source_mapping.cola_a_worker[0]: Still creating... [00m10s elapsed]
+aws_lb.principal[0]: Still creating... [00m30s elapsed]
+aws_lambda_event_source_mapping.cola_a_worker[0]: Still creating... [00m20s elapsed]
+aws_lambda_event_source_mapping.cola_a_worker[0]: Creation complete after 24s [id=fcad3527-ab1f-4e95-b167-e7db3799bce5]
+aws_lb.principal[0]: Still creating... [00m40s elapsed]
+aws_lb.principal[0]: Still creating... [00m50s elapsed]
+aws_lb.principal[0]: Still creating... [01m00s elapsed]
+aws_lb.principal[0]: Still creating... [01m10s elapsed]
+aws_lb.principal[0]: Still creating... [01m20s elapsed]
+aws_lb.principal[0]: Still creating... [01m30s elapsed]
+aws_lb.principal[0]: Still creating... [01m40s elapsed]
+aws_lb.principal[0]: Still creating... [01m50s elapsed]
+aws_lb.principal[0]: Still creating... [02m00s elapsed]
+aws_lb.principal[0]: Still creating... [02m10s elapsed]
+aws_lb.principal[0]: Creation complete after 2m12s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:loadbalancer/app/rentmetrics-alb/51c690ca07af9a9e]
+aws_lb_listener.http[0]: Creating...
+aws_cloudfront_distribution.publica[0]: Creating...
+aws_lb_listener.http[0]: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:listener/app/rentmetrics-alb/51c690ca07af9a9e/30d346495097f49e]
+aws_lb_listener_rule.ruta["ingesta"]: Creating...
+aws_lb_listener_rule.ruta["modelos"]: Creating...
+aws_lb_listener_rule.ruta["tablero"]: Creating...
+aws_lb_listener_rule.ruta["tablero"]: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:listener-rule/app/rentmetrics-alb/51c690ca07af9a9e/30d346495097f49e/4cdbc857345199ba]
+aws_lb_listener_rule.ruta["modelos"]: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:listener-rule/app/rentmetrics-alb/51c690ca07af9a9e/30d346495097f49e/a957ba73117975e7]
+aws_lb_listener_rule.ruta["ingesta"]: Creation complete after 1s [id=arn:aws:elasticloadbalancing:us-east-2:939762010179:listener-rule/app/rentmetrics-alb/51c690ca07af9a9e/30d346495097f49e/cceee61285e0cb0d]
+aws_cloudfront_distribution.publica[0]: Still creating... [00m10s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [00m20s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [00m30s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [00m40s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [00m50s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [01m00s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [01m10s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [01m20s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [01m30s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [01m40s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [01m50s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [02m00s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [02m10s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [02m20s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [02m30s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [02m40s elapsed]
+aws_cloudfront_distribution.publica[0]: Still creating... [02m50s elapsed]
+aws_cloudfront_distribution.publica[0]: Creation complete after 2m53s [id=E3829WHGLJC75R]
+aws_ecs_task_definition.servicio["modelos"]: Creating...
+aws_ecs_task_definition.servicio["tablero"]: Creating...
+aws_ecs_task_definition.servicio["ingesta"]: Creating...
+aws_ecs_task_definition.servicio["modelos"]: Creation complete after 1s [id=rentmetrics-modelos]
+aws_ecs_task_definition.servicio["ingesta"]: Creation complete after 1s [id=rentmetrics-ingesta]
+aws_ecs_task_definition.servicio["tablero"]: Creation complete after 1s [id=rentmetrics-tablero]
+aws_ecs_service.servicio["modelos"]: Creating...
+aws_ecs_service.servicio["tablero"]: Creating...
+aws_ecs_service.servicio["ingesta"]: Creating...
+aws_ecs_service.servicio["tablero"]: Creation complete after 1s [id=arn:aws:ecs:us-east-2:939762010179:service/rentmetrics-cluster/rentmetrics-tablero]
+aws_ecs_service.servicio["ingesta"]: Creation complete after 1s [id=arn:aws:ecs:us-east-2:939762010179:service/rentmetrics-cluster/rentmetrics-ingesta]
+aws_ecs_service.servicio["modelos"]: Creation complete after 1s [id=arn:aws:ecs:us-east-2:939762010179:service/rentmetrics-cluster/rentmetrics-modelos]
+aws_appautoscaling_target.modelos[0]: Creating...
+aws_appautoscaling_target.modelos[0]: Creation complete after 1s [id=service/rentmetrics-cluster/rentmetrics-modelos]
+aws_appautoscaling_policy.modelos_cpu[0]: Creating...
+aws_appautoscaling_policy.modelos_cpu[0]: Creation complete after 0s [id=rentmetrics-modelos-cpu70]
+
+Apply complete! Resources: 28 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+api_role_arn = "arn:aws:iam::939762010179:role/rentmetrics-api-role"
+cloudtrail_arn = "arn:aws:cloudtrail:us-east-2:939762010179:trail/rentmetrics-auditoria"
+kms_key_arn = "arn:aws:kms:us-east-2:939762010179:key/68321edb-2af7-457b-bfea-8b53bd0c7b33"
+lambda_worker = "rentmetrics-worker"
+s3_bucket_arn = "arn:aws:s3:::rentmetrics-datalake-prod-2026"
+s3_bucket_name = "rentmetrics-datalake-prod-2026"
+secreto_tokens_api_arn = "arn:aws:secretsmanager:us-east-2:939762010179:secret:rentmetrics/api-tokens-vlwo0s"
+sqs_dlq_url = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-dlq"
+sqs_queue_arn = "arn:aws:sqs:us-east-2:939762010179:rentmetrics-ingesta-queue"
+sqs_queue_url = "https://sqs.us-east-2.amazonaws.com/939762010179/rentmetrics-ingesta-queue"
+url_publica_https = "https://d1hshx9a7djkbn.cloudfront.net"
+worker_role_arn = "arn:aws:iam::939762010179:role/rentmetrics-worker-role"

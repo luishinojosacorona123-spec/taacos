@@ -225,6 +225,12 @@ resource "aws_iam_policy" "worker_policy" {
         Resource = "${aws_s3_bucket.datalake.arn}/clean/*"
       },
       {
+        Sid      = "AllowReadCleanConsolidated"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = "${aws_s3_bucket.datalake.arn}/clean/bitacora_diaria_portafolio_clean.csv"
+      },
+      {
         Sid    = "AllowSQSConsume"
         Effect = "Allow"
         Action = [

@@ -107,3 +107,9 @@ variable "dias_retencion_auditoria" {
   type        = number
   default     = 90
 }
+
+variable "modelos_cpu_objetivo" {
+  description = "CPU promedio objetivo del autoescalado de modelos. Con un solo proceso de uvicorn la tarea se satura cerca de 50 %, por eso 40 %."
+  type        = number
+  default     = 40
+}
