@@ -4,7 +4,9 @@
 # ==============================================================================
 FROM public.ecr.aws/lambda/python:3.11
 
-RUN pip install --no-cache-dir pandas numpy boto3 -t ${LAMBDA_TASK_ROOT}
+# La imagen base de Lambda (Amazon Linux 2, glibc 2.26) no tiene compilador:
+# se fijan versiones con ruedas manylinux2014 y se prohíbe compilar desde fuente.
+RUN pip install --no-cache-dir --upgrade pip &&     pip install --no-cache-dir --only-binary=:all: "numpy>=1.26,<2.3" "pandas>=2.0,<2.3" -t ${LAMBDA_TASK_ROOT}
 
 COPY services/worker ${LAMBDA_TASK_ROOT}/services/worker
 COPY services/serverless ${LAMBDA_TASK_ROOT}/services/serverless

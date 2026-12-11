@@ -109,8 +109,7 @@ resource "aws_sqs_queue" "dlq" {
 # Cola principal con politica de redrive hacia la DLQ (maximo 3 reintentos)
 resource "aws_sqs_queue" "ingesta_queue" {
   name                       = "${var.project_name}-ingesta-queue"
-  # Debe ser >= al timeout de la Lambda que consume la cola.
-  visibility_timeout_seconds = 180
+  visibility_timeout_seconds = 180 # >= timeout de la Lambda que consume la cola
   message_retention_seconds  = 345600 # 4 dias
   sqs_managed_sse_enabled    = true
 

@@ -84,5 +84,5 @@ jobs:
         with:
           terraform_version: 1.9.8
       - run: terraform -chdir=terraform init -backend=false
-      - run: terraform -chdir=terraform fmt -check -recursive
       - run: terraform -chdir=terraform validate
+      - run: terraform -chdir=terraform fmt -check -diff -recursive
