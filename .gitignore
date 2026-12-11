@@ -19,3 +19,4 @@ k8s/secret.env
 *.tfstate.*
 .terraform/
 terraform.tfvars
+*.tfplan

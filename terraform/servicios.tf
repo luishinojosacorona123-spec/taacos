@@ -17,7 +17,7 @@
 
 locals {
   servicios_activos = var.desplegar_servicios ? 1 : 0
-  servicios         = {
+  servicios = {
     tablero = { puerto = 8501, salud = "/_stcore/health", imagen = var.imagen_tablero, cpu = 512, memoria = 1024 }
     ingesta = { puerto = 8000, salud = "/health", imagen = var.imagen_ingesta, cpu = 256, memoria = 512 }
     modelos = { puerto = 8001, salud = "/health", imagen = var.imagen_modelos, cpu = 512, memoria = 1024 }
@@ -148,7 +148,7 @@ locals {
   contenedores = {
     tablero = {
       entorno = concat(local.entorno_comun, [
-        { name = "MODELOS_API_URL", value = coalesce(local.url_publica, "") },
+        { name = "MODELOS_API_URL", value = local.url_publica == null ? "" : local.url_publica },
         { name = "STREAMLIT_SERVER_PORT", value = "8501" },
         { name = "STREAMLIT_SERVER_ADDRESS", value = "0.0.0.0" },
         { name = "STREAMLIT_SERVER_HEADLESS", value = "true" },
