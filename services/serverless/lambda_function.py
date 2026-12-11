@@ -24,6 +24,7 @@ if BASE_DIR not in sys.path:
 
 from services.worker.limpiar_portafolio import limpiar_bitacora_diaria
 from services.worker.cola import get_queue
+from services.datalake_s3 import anexar_a_consolidado
 
 logger = logging.getLogger("ServerlessWorker")
 logger.setLevel(logging.INFO)
@@ -132,7 +133,14 @@ def _procesar_objeto(bucket: str, raw_key: str, batch_id: str) -> Dict[str, Any]
         limpio, reporte = limpiar_bitacora_diaria(raw_path=raw_path, clean_path=clean_path)
         s3.upload_file(clean_path, bucket, clean_key, ExtraArgs={"ContentType": "text/csv"})
 
+    # Los lotes de la API (raw/inbox_*.csv) se integran al consolidado que leen
+    # el tablero y la API de modelos; así el dato nuevo llega al pronóstico.
+    total_consolidado = None
+    if ruta.name.startswith("inbox_"):
+        total_consolidado = anexar_a_consolidado(limpio, bucket)
+
     return {
+        "total_consolidado": total_consolidado,
         "batch_id": batch_id,
         "registros_limpios": len(limpio),
         "archivo_origen": f"s3://{bucket}/{raw_key}",

@@ -89,10 +89,82 @@ La principal lección operativa es que aceptar un lote y calcular un pronóstico
 Compose activa `MODELOS_ACTUALIZAR_BITACORA=1`. La API de modelos recalcula el ajuste SARIMA al detectar una versión nueva del CSV consolidado. SQLite y el directorio de la cola se comparten entre ingesta y worker. El tablero vuelve a cargar el CSV consolidado al detectar el cambio en su siguiente ejecución.
 
 
+## Despliegue completo en AWS con Terraform
+
+Toda la infraestructura vive en `terraform/` (región `us-east-2`). El despliegue va en dos fases para que la prueba de `destroy` y `apply` sobre bucket, cola y roles no dependa de las imágenes.
+
+| Archivo | Crea |
+|---|---|
+| `main.tf` | Bucket `raw/` y `clean/` con versionado, bloqueo público y TLS obligatorio; SQS con DLQ (3 intentos); roles de ingesta y worker de mínimo privilegio |
+| `seguridad.tf` | Llave KMS con rotación, secreto de tokens, CloudTrail multirregión y alerta de AWS Budgets |
+| `red.tf` | VPC, subredes públicas y privadas, endpoint gratuito de S3 y grupos de seguridad |
+| `base_datos.tf` | PostgreSQL 16 `db.t4g.micro` privado, cifrado y con TLS obligatorio |
+| `lambda.tf` | Worker Lambda (imagen de `docker/Dockerfile.lambda`) disparado por SQS con `ReportBatchItemFailures` |
+| `servicios.tf` | ECS Fargate para tablero, ingesta y modelos, ALB, autoescalado de modelos (1 a 3 tareas, CPU 70 %) y CloudFront con HTTPS |
+
+**Fase 1: base, seguridad y base de datos.**
+
+```bash
+aws login
+cd terraform
+cp terraform.tfvars.example terraform.tfvars   # correos de ambos integrantes para la alerta
+terraform init
+terraform apply
+aws secretsmanager put-secret-value --secret-id rentmetrics/api-tokens \
+  --secret-string '{"RENTMETRICS_API_TOKEN":"<token-cliente>","RENTMETRICS_ADMIN_TOKEN":"<token-admin>"}'
+```
+
+Cada integrante debe confirmar el correo de suscripción que envía AWS Budgets.
+
+**Fase 2: imágenes y servicios.** Crear un repositorio de ECR por imagen, construir y subir:
+
+```bash
+REG=<cuenta>.dkr.ecr.us-east-2.amazonaws.com
+aws ecr get-login-password --region us-east-2 | docker login --username AWS --password-stdin $REG
+for s in tablero ingesta modelos lambda; do
+  aws ecr create-repository --repository-name rentmetrics-$s --image-scanning-configuration scanOnPush=true || true
+  docker build -f docker/Dockerfile.$s -t $REG/rentmetrics-$s:v1 . && docker push $REG/rentmetrics-$s:v1
+done
+```
+
+Lambda exige la imagen en formato Docker v2. Si `docker push` sube un índice OCI, construir con `docker buildx build --provenance=false --platform linux/amd64`. Después, en `terraform.tfvars`, poner `desplegar_servicios = true` y las cuatro URIs (la de Lambda apunta a `rentmetrics-lambda`), y ejecutar `terraform apply`. La salida `url_publica_https` es la URL del Demo Day. El servicio manual `rentmetrics-luis-svc` queda reemplazado; al terminar, borrarlo para no pagar dos balanceadores.
+
+**Prueba de punta a punta (meta: menos de 5 minutos).**
+
+```bash
+URL=$(terraform output -raw url_publica_https)
+curl -s -H "Authorization: Bearer <token-cliente>" "$URL/api/v1/pronostico?horizonte_dias=7"   # anotar la primera fecha
+curl -s -H "Authorization: Bearer <token-cliente>" -F "file=@lote.csv" "$URL/api/v1/upload-csv"  # anotar batch_id
+aws logs tail /aws/lambda/rentmetrics-worker --since 5m
+```
+
+El CSV lleva una fecha posterior a la última observada y un inmueble del portafolio. La Lambda limpia el lote, lo escribe en `clean/` y lo integra al consolidado con escritura condicional. Las API de modelos y el tablero detectan el ETag nuevo en menos de 20 segundos y recalculan. Repetir la consulta del pronóstico y comprobar que la primera fecha avanzó.
+
+**Prueba de carga con escalado observado.**
+
+```bash
+locust -f tests/load/locustfile.py --headless -u 50 -r 10 --run-time 5m --host "$URL" --csv reports/e5-carga-aws
+aws ecs describe-services --cluster rentmetrics-cluster --services rentmetrics-modelos --query "services[0].[desiredCount,runningCount]"
+```
+
+Antes de la prueba, exportar `RENTMETRICS_API_TOKEN` y subir temporalmente `peticiones_por_minuto` en `terraform.tfvars` (por ejemplo a 100000): con un solo token, la cuota de 60 por minuto devolvería 429 a casi todas las peticiones. Registrar p95, errores y el máximo de tareas durante la prueba, y regresar la cuota a 60 al terminar.
+
+**Infraestructura como código y apagado.** `terraform destroy` seguido de `terraform apply` demuestra la recreación. Al cierre de la evaluación, `terraform destroy` y una captura de la salida son la evidencia de apagado responsable.
+
+**Costos que no son de capa gratuita.** La llave KMS cuesta cerca de 1 USD al mes y cada secreto 0.40 USD al mes. Los eventos de datos de CloudTrail cuestan 0.10 USD por cada 100,000. Fargate y el ALB se cobran por hora. Con la fase 1 sola, el gasto esperado queda por debajo del umbral de 1 USD de la alerta salvo por la llave y los secretos; para mantenerse en 0, aplicar la fase 2 solo para la demo y destruirla después.
+
 ## Evidencias pendientes de anexar
 
-- Captura de AWS Budgets, listado de integrantes y evidencias de contribución, con la aclaración del máximo de dos integrantes de la rúbrica.
-- Recorrido en producción con CSV sintético y medición menor a cinco minutos. Prueba de 50 usuarios con réplicas observadas y evidencia de recreación con Terraform.
-- Evidencia en producción de HTTPS/443, base privada, KMS, gestión de secretos, autenticación, cuota, CloudTrail y escaneos.
-- Enlace exportado de AWS Pricing Calculator para los tres escenarios, demostración en vivo, grabación de respaldo y video de portafolio de dos minutos. Registrar el apagado o la decisión del equipo de continuar operando.
-- Etiquetas `e4` y `e5` una vez cerradas las entregas.
+Ya están en el repositorio: la infraestructura completa como código, el flujo de CI de seguridad, la cadena de Markov con estados del ciclo de vida y la sincronización de `clean/` en S3. Falta producir la evidencia en la cuenta, en este orden:
+
+- Salidas de `terraform apply` de ambas fases, captura de AWS Budgets con su alerta y estado de CloudTrail.
+- Artefactos de gitleaks, Trivy y Checkov de la primera ejecución del CI en GitHub Actions.
+- Recorrido de punta a punta en la URL HTTPS con su tiempo medido. Prueba de 50 usuarios con el número de tareas observado.
+- Evidencia de `terraform destroy` y `terraform apply`.
+- Enlace exportado de AWS Pricing Calculator para 1, 10 y 100 negocios.
+- Video de 2 minutos, grabación de respaldo de la demo y etiquetas `e4` y `e5`.
+- Commits del segundo integrante y lista de integrantes acorde con el máximo de dos de la rúbrica.
+
+## Declaración de uso de IA generativa
+
+Asistentes de código (Antigravity/Gemini y Claude Code) para redactar la infraestructura Terraform completa, el flujo de CI de seguridad, la sincronización de `clean/` en S3 y este documento. Las cifras de costos y backtesting salen de los reportes en `reports/`. Lo que no se pueda explicar en la defensa no cuenta como trabajo del equipo.

@@ -397,3 +397,7 @@ El tablero principal en `taacos.py` fue actualizado con dos nuevas pestañas ana
    ```powershell
    streamlit run taacos.py
    ```
+
+## Declaración de uso de IA generativa
+
+Asistentes de código (Antigravity/Gemini) para generar la base de la API FastAPI, la abstracción de la cola y las pruebas, y para redactar este documento. La ecuación normal de la regresión se implementó y comparó contra scikit-learn en `services/modelos/regresion.py`. Lo que no se pueda explicar en la defensa no cuenta como trabajo del equipo.

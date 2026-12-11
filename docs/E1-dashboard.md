@@ -129,3 +129,7 @@ El Data Lake implementa la separación en dos capas de almacenamiento:
 ### Seguridad y FinOps
 1. **Cero credenciales en código:** La autenticación se efectúa estrictamente mediante variables de entorno (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`) cargadas mediante `.env` (ignorado en `.gitignore`).
 2. **Control de Presupuesto (AWS Budgets):** Alerta configurada a $\$1.00\text{ USD}$ con notificaciones automáticas por correo electrónico al superar el $80\%$ del umbral mensual para evitar costos imprevistos.
+
+## Declaración de uso de IA generativa
+
+Asistentes de código (Antigravity/Gemini) para prototipar las gráficas de Plotly en Streamlit y redactar el reporte de limpieza. Los conteos de errores y los ciclos de la FFT salen del código del repositorio; el equipo los recalculó y los puede explicar. Lo que no se pueda explicar en la defensa no cuenta como trabajo del equipo.

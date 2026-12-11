@@ -32,3 +32,38 @@ output "worker_role_arn" {
   description = "ARN del Rol IAM asignado al Worker asincrono"
   value       = aws_iam_role.worker_role.arn
 }
+
+output "kms_key_arn" {
+  description = "Llave KMS usada para S3, RDS, secretos y CloudTrail"
+  value       = local.kms_key_arn
+}
+
+output "secreto_tokens_api_arn" {
+  description = "Secreto donde se cargan los tokens de las API"
+  value       = aws_secretsmanager_secret.tokens_api.arn
+}
+
+output "rds_endpoint" {
+  description = "Host privado de PostgreSQL (sin IP pública)"
+  value       = try(aws_db_instance.postgres[0].address, null)
+}
+
+output "rds_secreto_arn" {
+  description = "Secreto administrado por RDS con usuario y contraseña"
+  value       = try(aws_db_instance.postgres[0].master_user_secret[0].secret_arn, null)
+}
+
+output "cloudtrail_arn" {
+  description = "Trail de auditoría"
+  value       = aws_cloudtrail.auditoria.arn
+}
+
+output "url_publica_https" {
+  description = "URL pública del tablero y las API (HTTPS por CloudFront)"
+  value       = local.url_publica
+}
+
+output "lambda_worker" {
+  description = "Nombre de la función Lambda del worker"
+  value       = try(aws_lambda_function.worker[0].function_name, null)
+}

@@ -19,7 +19,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from services.modelos.arima_forecaster import generar_pronostico, entrenar_y_guardar_sarima
+from services.modelos.arima_forecaster import CLEAN_DATA_PATH, generar_pronostico, entrenar_y_guardar_sarima
+from services.datalake_s3 import sincronizar_desde_s3
 from services.modelos.clasificador_riesgo import clasificar_arrendatario, entrenar_y_comparar_clasificadores
 
 from services.proteccion_api import proteger_api
@@ -148,6 +149,9 @@ def obtener_pronostico(
     Utiliza el modelo optimizado SARIMA(1,1,1)x(1,0,1,7).
     """
     try:
+        if os.getenv("MODELOS_ACTUALIZAR_BITACORA") == "1":
+            # En AWS trae el consolidado de clean/ que actualiza la Lambda.
+            sincronizar_desde_s3(CLEAN_DATA_PATH)
         res = generar_pronostico(
             horizonte_dias=horizonte_dias,
             actualizar_desde_bitacora=os.getenv("MODELOS_ACTUALIZAR_BITACORA") == "1",

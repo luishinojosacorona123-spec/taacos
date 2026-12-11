@@ -125,7 +125,7 @@ El microservicio de modelos cuenta con sondas activas de salud y monitoreo conti
 
 En el directorio `k8s/` se generaron los manifiestos declarativos de nivel de producción bajo el espacio de nombres `rentmetrics`:
 1. `k8s/namespace.yaml`: Define el namespace aislado `rentmetrics`.
-2. `k8s/configmap.yaml` & `k8s/secret.yaml`: Gestión segura de variables operativas y credenciales de AWS/Base de datos.
+2. `k8s/configmap.yaml` y `k8s/secret.example.env`: variables operativas y plantilla del Secret. El Secret real se crea con `kubectl create secret generic --from-env-file` y nunca se sube al repositorio (ver hallazgos en E4).
 3. `k8s/ingesta.yaml`: Deployment con 2 réplicas, Service tipo `ClusterIP`, y HPA configurado de 2 a 10 réplicas con escalado al $70\%$ de uso de CPU.
 4. `k8s/modelos.yaml`: Deployment con 2 réplicas mínimas, Service en puerto 8001, límites estrictos de recursos (`requests`: 250m CPU, 512Mi RAM; `limits`: 1000m CPU, 1.5Gi RAM), y HPA configurado de 2 a 8 réplicas con escalado automático al $75\%$ de CPU.
 5. `k8s/tablero.yaml`: Deployment con 2 réplicas y Service expuesto mediante `LoadBalancer` en puerto 8501.
@@ -272,7 +272,7 @@ tests/test_e3.py::test_e3_serverless_lambda_handler PASSED                 [100%
 * **Etiqueta Oficial de la Entrega:** `e3`
 * **Aplicación en Producción (Streamlit):** `https://luishinojosacorona123-spec-taacos-taacos-nuiqdn.streamlit.app/`
 * **Documentación Técnica E3:** `docs/E3-modelos-produccion.md`
-* **Reporte PDF Oficial Descargable:** `C:\Users\luish\Downloads\Reporte_E3_RentMetrics.pdf`
+* **Reporte PDF:** [`docs/Reporte_E3_RentMetrics.pdf`](Reporte_E3_RentMetrics.pdf)
 
 ## Alcance del resultado histórico de carga
 
@@ -289,3 +289,7 @@ locust -f tests/load/locustfile.py --headless -u 50 -r 10 --run-time 20s --host 
 ```
 
 [CSV de la ejecución](../reports/e3-carga-local.csv).
+
+## Declaración de uso de IA generativa
+
+Asistentes de código (Antigravity/Gemini y Claude Code) para los Dockerfile, los manifiestos de Kubernetes, la función Lambda y la redacción. La selección de SARIMA (ACF, PACF y AIC) y la comparación de clasificadores se ejecutaron con los scripts del repositorio. Lo que no se pueda explicar en la defensa no cuenta como trabajo del equipo.
